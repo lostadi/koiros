@@ -195,11 +195,22 @@ public final class LatticeRenderer implements Pond {
         world.setAutoReseed(autoReseed);
     }
     /** Each drawn dot in its own colour, as bright as it is drawn; heat is passing, so left out. */
+    /**
+     * The colours on screen this moment, each weighted by the area it covers:
+     * every drawn dot in the colour it was drawn (heat included) by its disc's
+     * area and brightness, and every body's aura by its glow's area.
+     */
     @Override public void showColors(ThemeFollower follower) {
         for (int i = 0, n = dots.getCount(); i < n; i++) {
-            if (visibleDot[i] && dots.redness[i] < .3) follower.add(214 + dots.hue[i], dotLight[i]);
+            if (!visibleDot[i]) continue;
+            ThemeFollower.hueOf(dotColor[i], hueSample);
+            follower.add(hueSample[0], dotSize[i] * dotSize[i] * dotLight[i] * hueSample[1]);
+        }
+        for (int slot = 0; slot < dots.bodyCount; slot++) {
+            if (auraArea[slot] > 0) follower.add(214 + dots.bodyHue[slot], auraArea[slot]);
         }
     }
+    private final double[] hueSample = new double[2], auraArea = new double[DotLattice.MAX_BODIES];
     @Override public void setAnimationSpeeds(double motion, double form, double color) {
         motionSpeed = bounded(motion, .02, 2.0);
         formSpeed = bounded(form, .02, 2.0);
@@ -562,6 +573,7 @@ public final class LatticeRenderer implements Pond {
         geometryCostMs = (canvasStarted - geometryStarted) / 1e6;
 
         canvas.drawColor(BACKGROUND);
+        java.util.Arrays.fill(auraArea, 0);
         if (pointBudget >= AURA_BUDGET) drawAuras(canvas, width, height, extent);
         // Three draws in all: glows, bonds, dots, every vertex in its own dot's colour.
         if (glowQuads > 0) {
@@ -806,8 +818,11 @@ public final class LatticeRenderer implements Pond {
             canvas.translate(cx, cy);
             canvas.scale(radius, radius);
             auraPaint.setShader(auraShaders[hueBucket(214 + dots.bodyHue[slot])]);
-            auraPaint.setAlpha((int) bounded(110 * moodGlow * Math.min(1, size) * (.45 + .55 * depth), 0, 150));
+            int alpha = (int) bounded(110 * moodGlow * Math.min(1, size) * (.45 + .55 * depth), 0, 150);
+            auraPaint.setAlpha(alpha);
             canvas.drawCircle(0, 0, 1, auraPaint);
+            // The aura's gradient averages about a tenth of its peak opacity over its disc.
+            auraArea[slot] = Math.PI * radius * radius * (alpha / 255.0) * (46 / 255.0) * .3;
             canvas.restoreToCount(save);
         }
     }

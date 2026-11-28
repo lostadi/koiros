@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5 — The theme is the pond's dominant colours now
+
+- **Dominant colours, this moment.** The theme follows whichever colours cover the most of the screen right now. Each dot counts by the area of its disc and how brightly it is drawn, in the exact colour it is drawn (heat red included), and each body's glow counts by its area. The first theme colour follows the most dominant colour, the second the next, the third the next after.
+- **Follows within moments.** The colours are read every five seconds and eased with a 20-second time constant, so a flicker does not move the theme but a new dominant colour does. A hue now follows its colour however far away it is (before, a colour more than 90 degrees from every theme hue was never followed).
+- **Still gradual and light.** At most one theme change every 30 seconds, in steps of up to 40 degrees, only while the wallpaper is showing, and none in Battery Saver or on a low, unplugged battery. The keyboard gradient keeps its five-minute limit.
+
 ## 3.4.1 — One gradient on the keyboard
 
 - **The keyboard is one shifting gradient.** With root, Gboard wears an image theme Koiros draws: the pond's main colour flowing into its neighbours across the keys (70 degrees of hue), dimmer toward the bottom so labels stay clear. As the pond's colour glides, the gradient is redrawn around the new hue. Gboard reads its theme when it starts, so it is restarted for a new gradient only while the keyboard is hidden, at most once a minute. Turning **Theme follows the wallpaper** off returns Gboard to its own theme. (`tools/termux/koiros-keyboard.py`; the style sheet in `tools/termux/gboard/` is the one Gboard writes for an image theme.)

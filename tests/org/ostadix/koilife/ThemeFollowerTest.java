@@ -56,7 +56,7 @@ public final class ThemeFollowerTest {
         near(out[1], 300 + ThemeFollower.MAX_STEP, 1e-9, "The second colour's step was not small");
         ThemeFollower g = new ThemeFollower();
         g.next(h(355, 100, 220), 0, out);
-        g.next(h(15, 100, 220), gap, out);
+        g.next(h(60, 100, 220), gap, out);
         near(out[0], 355 + ThemeFollower.MAX_STEP - 360, 1e-9, "Step across red went the long way");
         f.forget();
         check(f.next(h(5, 6, 7), 3 * gap, out) && out[0] == 5, "Turning on again did not apply at once");
@@ -70,18 +70,29 @@ public final class ThemeFollowerTest {
         near(out[0], 100, 1e-9, "The glide did not start at the first colour");
         near(out[1], 220, 1e-9, "A one-colour pond did not lend a second, different colour");
         near(out[2], 340, 1e-9, "A one-colour pond did not lend a third, different colour");
-        f.glide(h(160, 220, 340), 3, 5000, out);
-        check(out[0] > 100 && out[0] < 104, "A new colour was not eased toward: " + out[0]);
+        f.glide(h(160, 220, 340), 3, 2000, out);
+        check(out[0] > 100 && out[0] < 110, "A new colour was not eased toward: " + out[0]);
         double previous = out[0];
-        for (long t = 10000; t <= 900000; t += 5000) {
+        for (long t = 7000; t <= 120000; t += 5000) {
             f.glide(h(160, 220, 340), 3, t, out);
             check(out[0] >= previous - 1e-9 && out[0] <= 160 + 1e-9, "Glide overshot or went back");
             previous = out[0];
         }
-        near(out[0], 160, 1, "The glide never arrived");
-        // Peaks that swap order are still followed by the hue nearest them.
-        f.glide(h(340, 160, 220), 3, 905000, out);
-        near(out[1], 220, 1, "A hue jumped to another colour when the order changed");
+        near(out[0], 160, 1, "The glide did not reach the dominant colour within two minutes");
+        // When another colour comes to dominate, the first hue follows it, however far away.
+        for (long t = 125000; t <= 300000; t += 5000) f.glide(h(340, 160, 220), 3, t, out);
+        near(out[0], 340, 1, "The first hue did not follow the colour that now dominates");
+        near(out[1], 160, 1, "The second hue did not follow the second colour");
+        // A colour far from every hue is still followed.
+        for (long t = 305000; t <= 500000; t += 5000) f.glide(h(80, 200, 300), 3, t, out);
+        near(out[0], 80, 1, "A far colour was never followed");
+        double[] hs = new double[2];
+        ThemeFollower.hueOf(0xFF00FF00, hs);
+        near(hs[0], 120, 1e-9, "Green's hue was wrong"); near(hs[1], 1, 1e-9, "Green was not vivid");
+        ThemeFollower.hueOf(0xFF808080, hs);
+        near(hs[1], 0, 1e-9, "Grey counted as a colour");
+        ThemeFollower.hueOf(ThemeFollower.neon(250), hs);
+        near(hs[0], 250, 1, "Neon's hue did not come back");
         // The theme seen through glide and steps: never more than a small step at once.
         ThemeFollower t = new ThemeFollower();
         double[] g = new double[3], w = new double[3], last = null;

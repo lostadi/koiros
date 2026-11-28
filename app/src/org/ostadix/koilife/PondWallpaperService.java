@@ -169,8 +169,8 @@ public final class PondWallpaperService extends WallpaperService {
             renderer.setHome(layout, layout == null ? 0 : layout.pageShift(HomeLayout.liveOffset, HomeLayout.liveStep, width));
         }
         /**
-         * Every few seconds of drawing, reads the colours on screen; when they have
-         * moved far enough, the phone's theme and Termux follow, written on the
+         * Every five seconds of drawing, reads which colours dominate the screen; when
+         * they have moved far enough, the phone's theme and Termux follow, written on the
          * background thread. Previews never touch the theme.
          */
         private void followTheme() {
@@ -190,7 +190,7 @@ public final class PondWallpaperService extends WallpaperService {
             final int second = ThemeFollower.neon(themeGlide[1]), third = ThemeFollower.neon(themeGlide[2]);
             dayHandler.post(() -> ThemeWriter.apply(PondWallpaperService.this, seed, second, third));
         }
-        private static final long THEME_CHECK_MS = 10000;
+        private static final long THEME_CHECK_MS = 5000;
         private final ThemeFollower follower = new ThemeFollower();
         private final double[] themeHues = new double[3], themeGlide = new double[3];
         private long themeCheckedAt;
