@@ -3,6 +3,8 @@
     <string name="wallpaper_description">Living forms at different depths, shaped by evolving Game of Life frequency fields.</string>
     <string name="home_layout_summary">Lets Koiros\'s dots collide with the apps on your home screen.</string>
     <string name="home_layout_description">Koiros reads where your home screen\'s apps, folders and widgets sit, so the wallpaper\'s dots can bounce off them. It reads your launcher\'s window only, keeps only the shapes and positions, and discards names and all other content at once. Nothing is stored or sent: Koiros has no internet access.</string>
+    <string name="keyboard_tap_summary">The keyboard comes up only when you tap a text box twice.</string>
+    <string name="keyboard_tap_description">A single tap on a text box moves the cursor without bringing up the keyboard, and apps cannot open it by themselves. Tap the same box twice quickly, or press and hold it, and the keyboard comes up. When it goes away, or you switch apps, it stays down again until the next double tap. Koiros learns only that a tap landed on a text box and where the box is; it never reads what you type or what is on screen. Nothing is stored or sent: Koiros has no internet access.</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#7ED8CD</item>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6 — The keyboard comes up on a double tap only
+
+- **Keyboard on double tap.** An optional accessibility service, **Koiros keyboard taps** (off until you turn it on in Settings → Accessibility), uses Android's own switch for hiding the on-screen keyboard. A single tap on a text box moves the cursor without bringing it up, and apps cannot open it by themselves. Two taps on the same box within 0.35 s, or a long press, let it up; if the app does not ask again, Koiros repeats the tap once. When the keyboard goes away or another app comes to the front, it stays down again. Works with Termux's terminal too. It learns only that a tap landed on a text box and where; it never reads text. Turning the service off returns the keyboard to normal.
+
 ## 3.5 — The theme is the pond's dominant colours now
 
 - **Dominant colours, this moment.** The theme follows whichever colours cover the most of the screen right now. Each dot counts by the area of its disc and how brightly it is drawn, in the exact colour it is drawn (heat red included), and each body's glow counts by its area. The first theme colour follows the most dominant colour, the second the next, the third the next after.
