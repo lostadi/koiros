@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.1 — The keyboard opens, and the wallpaper comes back
+
+- **Fix: the Koiros keyboard crashed as it opened.** Simple Keyboard looked up its own package through the app's label resource, which Koiros does not have. It now asks one of its own layouts instead. Because the keyboard and the wallpaper are one app, the crash also took down the wallpaper, and Android then put its plain default in its place.
+- **Getting the wallpaper back, on any phone.** `o run ostadix/wallpaper.O` makes the pond the wallpaper again, home and lock screens. With root it runs a small helper carried inside the APK (`org.ostadix.koilife.SetWallpaper`) as the system user, which asks Android's wallpaper service directly and works with the service's call as it differs across Android versions. Without root it opens Android's live-wallpaper preview for Koiros, where one tap on **Set wallpaper** finishes it.
+
 ## 3.7 — A keyboard in the lattice's colours
 
 - **The Koiros keyboard.** Koiros now carries its own keyboard: [Simple Keyboard](https://github.com/rkkr/simple-keyboard) 6.8 (Apache-2.0), unchanged except for how it paints. Each letter, hint and icon is drawn in the lattice's colour for where its key sits: the pond's main colour at the left, its second in the middle, its third at the right, flowing between them the short way round the colour circle, as the lattice's own gradients do. The keys are dark with borders, on near black tinted by the main colour. Blues and violets are lifted toward white just enough to read (every hue keeps a contrast of at least 4.5:1).

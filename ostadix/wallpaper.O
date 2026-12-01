@@ -1,0 +1,61 @@
+python^(
+# Koiros 3.7.1: make the Koiros pond the wallpaper again, home and lock screens.
+#
+# Run on the phone, in Termux (no repository needed):
+#     o run ostadix/wallpaper.O
+#
+# Android has no shell command for a live wallpaper, and when a live
+# wallpaper's app crashes it falls back to its plain default. With root, this
+# runs the small helper inside the installed Koiros APK
+# (org.ostadix.koilife.SetWallpaper) as the system user, which asks the
+# wallpaper service directly, the way the wallpaper picker does; it picks
+# whichever form of that call this Android version has. Without root, it opens
+# Android's live-wallpaper preview for Koiros: tap "Set wallpaper" there.
+import subprocess
+
+PACKAGE = "org.ostadix.koilife"
+SERVICE = PACKAGE + "/" + PACKAGE + ".PondWallpaperService"
+done = []
+
+def run(args):
+    result = subprocess.run(args, capture_output=True, text=True)
+    return result.returncode, (result.stdout + result.stderr).strip()
+
+def rooted():
+    code, out = run(["su", "-c", "id -u"])
+    return code == 0 and out.strip().endswith("0")
+
+def wallpaper_screens():
+    # Which screens (1 home, 2 lock, 3 both) show Koiros, from the wallpaper service's own dump.
+    code, out = run(["su", "-c", "dumpsys wallpaper"])
+    screens, which = set(), None
+    for line in out.splitlines():
+        line = line.strip()
+        if "mWhich=" in line:
+            which = line.split("mWhich=")[1].split(":")[0]
+        if line.startswith("mWallpaperComponent=") and SERVICE.split("/")[1] in line and which:
+            screens.add(which)
+    return screens
+
+if rooted():
+    code, path = run(["su", "-c", "pm path " + PACKAGE])
+    apk = path.split("package:")[-1].strip() if code == 0 and "package:" in path else ""
+    if not apk:
+        raise RuntimeError("Koiros is not installed: install Koiros 3.7.1 or newer")
+    helper = "cd / && CLASSPATH=" + apk + " app_process /system/bin " + PACKAGE + ".SetWallpaper"
+    # As the system user first (it owns a package the service accepts); plain root sets the home screen.
+    code, out = run(["su", "1000", "-c", helper])
+    if code != 0 or "Koiros is the wallpaper" not in out:
+        done.append("as the system user: " + (out.splitlines()[-1] if out else "no answer"))
+        code, out = run(["su", "-c", helper])
+    done.append(out.splitlines()[-1] if out else "no answer from the helper")
+    screens = wallpaper_screens()
+    ok = "3" in screens or "1" in screens
+    __oval_result__ = {"ok": ok, "root": True, "screens": sorted(screens), "steps": done}
+else:
+    code, out = run(["am", "start", "-a", "android.service.wallpaper.CHANGE_LIVE_WALLPAPER",
+                     "--ecn", "android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT", SERVICE])
+    done.append("opened Android's preview of the Koiros wallpaper: tap Set wallpaper"
+                if code == 0 else "could not open the wallpaper preview: " + out)
+    __oval_result__ = {"ok": code == 0, "root": False, "steps": done}
+)_python
