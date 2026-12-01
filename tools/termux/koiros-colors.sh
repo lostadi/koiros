@@ -25,6 +25,21 @@ system_colours() {
     command -v su >/dev/null 2>&1 || return 0
     xml="$dir/koiros-theme.xml"
     python3 "$dir/koiros-palette.py" "$1" "$2" > "$xml" || return 0
+    # The notification surfaces ride in this same overlay: every overlay change
+    # makes each open app, the home screen too, restyle itself, so one change
+    # per theme step instead of two keeps the home screen smooth.
+    if [ -f "$dir/koiros-surfaces.xml" ]; then
+        python3 - "$xml" "$dir/koiros-surfaces.xml" <<'PY' || return 0
+import re, sys
+theme, extra = (open(p).read() for p in sys.argv[1:3])
+item = re.compile(r'<item target="([^"]+)"[^>]*/>')
+items = {m.group(1): m.group(0) for m in item.finditer(theme)}
+items.update({m.group(1): m.group(0) for m in item.finditer(extra)})
+body = "".join("  " + items[k] + "\n" for k in sorted(items))
+open(sys.argv[1], "w").write('<?xml version="1.0" encoding="utf-8"?>\n<overlay>\n' + body + "</overlay>\n")
+PY
+        merged=1
+    fi
     su -c "cp '$xml' /data/system/koiros-theme.xml && chown system:system /data/system/koiros-theme.xml \
         && chmod 600 /data/system/koiros-theme.xml; restorecon /data/system/koiros-theme.xml; \
         cmd overlay fabricate --target android --name koiros_theme --file /data/system/koiros-theme.xml \
@@ -35,8 +50,15 @@ system_colours() {
 # SystemUI rebuilds its own colour overlays on every theme change, and each
 # rebuild lands above ours, so the surfaces overlay is laid on again after it.
 # The staged file is present only while the surfaces are turned on.
+merged=0
 surfaces() {
     command -v su >/dev/null 2>&1 && [ -f "$dir/koiros-surfaces.xml" ] || return 0
+    if [ "$merged" = 1 ]; then
+        # Already inside koiros_theme; retire the separate overlay once.
+        su -c "cmd overlay list android | grep -q '\[x\] com.android.shell:koiros_surfaces' \
+            && cmd overlay disable com.android.shell:koiros_surfaces" >/dev/null 2>&1 || true
+        return 0
+    fi
     su -c "cp '$dir/koiros-surfaces.xml' /data/system/koiros-surfaces.xml && chown system:system /data/system/koiros-surfaces.xml \
         && chmod 600 /data/system/koiros-surfaces.xml; restorecon /data/system/koiros-surfaces.xml; \
         cmd overlay fabricate --target android --name koiros_surfaces --file /data/system/koiros-surfaces.xml \

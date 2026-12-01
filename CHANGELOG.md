@@ -4,6 +4,7 @@
 
 - **Fix: the Koiros keyboard crashed as it opened.** Simple Keyboard looked up its own package through the app's label resource, which Koiros does not have. It now asks one of its own layouts instead. Because the keyboard and the wallpaper are one app, the crash also took down the wallpaper, and Android then put its plain default in its place.
 - **Getting the wallpaper back, on any phone.** `o run ostadix/wallpaper.O` makes the pond the wallpaper again, home and lock screens. With root it runs a small helper carried inside the APK (`org.ostadix.koilife.SetWallpaper`) as the system user, which asks Android's wallpaper service directly and works with the service's call as it differs across Android versions. Without root it opens Android's live-wallpaper preview for Koiros, where one tap on **Set wallpaper** finishes it.
+- **Smoother home screen.** Every overlay change makes each open app, the home screen included, restyle itself. The notification surfaces were laid on as a second overlay after each theme step, so the launcher rebuilt three times per step instead of two. They now ride inside Koiros's theme overlay (`koiros-colors.sh`), one change per step; the old separate overlay is turned off on the first run. The wallpaper itself was never the lag: it draws on the GPU in about 5 ms a frame.
 
 ## 3.7 — A keyboard in the lattice's colours
 
