@@ -1,14 +1,15 @@
 #!/data/data/com.termux/files/usr/bin/python3
-# Koiros: a keyboard theme that is one gradient of the pond's colour. GPL-3.0-or-later; see LICENSE.
+# Koiros: a dark keyboard glowing with the wallpaper's colours. GPL-3.0-or-later; see LICENSE.
 #
-#   koiros-keyboard.py RRGGBB OUT.zip
+#   koiros-keyboard.py RRGGBB [RRGGBB RRGGBB] OUT.zip
 #
-# Writes a Gboard image-theme package whose background is a smooth gradient
-# through the hues around the pond's main colour: one colour flowing into its
-# neighbours across the keys, not separate colours. Each time the pond's colour
-# glides, the gradient is drawn again around the new hue, so it shifts slowly.
-# The theme's style sheet and metadata are the ones Gboard itself writes for an
-# image theme (tools/termux/gboard/); only the pictures are Koiros's.
+# Writes a Gboard image-theme package in the wallpaper's colours: a near-black
+# background glowing faintly with the pond's three main colours. Each time the
+# pond's colours glide, it is drawn again. The style sheet and metadata are the
+# ones Gboard itself writes for an image theme (tools/termux/gboard/). Gboard
+# reads only the pictures from a custom image theme: rules or colour variables
+# added to its style sheet (key fill, label colour, even its own overlay
+# transparency) are ignored, so the labels stay Gboard's white.
 import colorsys
 import io
 import math
@@ -31,17 +32,20 @@ def neon(hue, value):
     return int(r * 255 + .5), int(g * 255 + .5), int(b * 255 + .5)
 
 
-def gradient(width, height, hue):
-    """Hue flows left to right and a little downward; it dims toward the bottom so key labels stay clear."""
+def gradient(width, height, hues):
+    """Near black, glowing faintly with the pond's three colours, as the wallpaper
+    is lit by its dots: the main colour from the left, the second from the
+    right, the third from the bottom, darkest where they fade."""
     small_w, small_h = 96, 64
     image = Image.new("RGB", (small_w, small_h))
     pixels = image.load()
+    glows = [neon(h, 1) for h in hues]
     for y in range(small_h):
         v = y / (small_h - 1)
         for x in range(small_w):
             u = x / (small_w - 1)
-            h = hue + SPAN * (u - .5) + .35 * SPAN * (v - .5)
-            pixels[x, y] = neon(h, .62 - .2 * v)
+            weights = ((1 - u) ** 2 * (1 - .5 * v), u ** 2 * (1 - .5 * v), v ** 2 * .8)
+            pixels[x, y] = tuple(int(min(255, .16 * sum(w * g[k] for w, g in zip(weights, glows))) + .5) for k in range(3))
     # Drawn small and enlarged smoothly: no banding, and fast on a phone.
     return image.resize((width, height), Image.BICUBIC)
 
@@ -53,16 +57,21 @@ def jpeg(image):
 
 
 def main(argv):
-    if len(argv) != 3 or len(argv[1]) != 6:
-        raise SystemExit("usage: koiros-keyboard.py RRGGBB OUT.zip")
-    r, g, b = (int(argv[1][i:i + 2], 16) / 255 for i in (0, 2, 4))
-    hue = colorsys.rgb_to_hsv(r, g, b)[0] * 360
-    out = pathlib.Path(argv[2])
+    colours, out = argv[1:-1], argv[-1:]
+    if not 1 <= len(colours) <= 3 or not out or any(len(c) != 6 for c in colours):
+        raise SystemExit("usage: koiros-keyboard.py RRGGBB [RRGGBB RRGGBB] OUT.zip")
+    hues = []
+    for c in colours:
+        r, g, b = (int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        hues.append(colorsys.rgb_to_hsv(r, g, b)[0] * 360)
+    while len(hues) < 3:  # fewer colours: a triad around the main one, as the theme does
+        hues.append(hues[0] + (120 if len(hues) == 1 else -120))
+    out = pathlib.Path(out[0])
     tmp = out.with_suffix(".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as package:
-        package.writestr("background", jpeg(gradient(728, 476, hue)))
-        package.writestr("original_cropping", jpeg(gradient(910, 512, hue)))
-        package.writestr("thumbnail", jpeg(gradient(384, 233, hue)))
+        package.writestr("background", jpeg(gradient(728, 476, hues)))
+        package.writestr("original_cropping", jpeg(gradient(910, 512, hues)))
+        package.writestr("thumbnail", jpeg(gradient(384, 233, hues)))
         package.write(TEMPLATE / "metadata.binarypb", "metadata.binarypb")
         package.write(TEMPLATE / "style_sheet.binarypb", "style_sheet.binarypb")
     tmp.replace(out)

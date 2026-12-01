@@ -3,6 +3,8 @@
 ## Unreleased — Clear notifications
 
 - **iPhone-like notifications.** `ostadix/notifications.O` (root) gives the system's surface and text roles neutral greys in the manner of iOS, so notification cards stand clearly off the shade with white titles and light-grey text, while accents still follow the pond. Before, the Vibrant theme tinted cards and shade almost the same dark colour and turned secondary text orange. Android has no notification-only colour, so other Material You surfaces turn grey too. `koiros-colors.sh` lays the overlay on again after each theme change, because SystemUI rebuilds its own above it. Undo with `KOIROS_NOTIFICATIONS=undo o run ostadix/notifications.O`.
+- **A dark keyboard in the wallpaper's colours.** The Gboard theme is now near black, glowing faintly with the pond's three main colours (the main one from the left, the second from the right, the third from below) instead of a bright gradient of one. Gboard reads only the picture from a custom theme: colours for keys or letters in its style sheet are ignored, so its letters stay white.
+- **Optional: HeliBoard with lattice-coloured letters.** For letters in the lattice's neon, `ostadix/keyboard.O` makes HeliBoard (open source) the keyboard and paints its User-Defined colours from the pond: letters in the main colour, hints in the second, Enter in the third, on near-black keys. Koiros repaints it as the colours drift. `KOIROS_KEYBOARD=undo o run ostadix/keyboard.O` puts back the previous keyboard and HeliBoard's own settings.
 
 ## 3.6 — The keyboard comes up on a double tap only
 
