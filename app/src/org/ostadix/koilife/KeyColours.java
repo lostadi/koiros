@@ -36,8 +36,33 @@ final class KeyColours {
         return ThemeFollower.wrap(hues[from] + ThemeFollower.arc(hues[(from + 1) % 3] - hues[from]) * t);
     }
 
-    /** How much of the loop the keyboard spans at once, left edge to right. */
-    static final double SPAN = .6;
+    /** How much of the loop the keyboard spans at once, left edge to right: all of it, so all three colours always show. */
+    static final double SPAN = 1;
+
+    /** The least separation, in degrees, between any two of the keyboard's colours. */
+    static final double DIVERSE = 90;
+
+    /**
+     * The keyboard's three colours, kept diverse: the lattice's main colour as
+     * it is, and the second and third as they are when they stand at least
+     * {@link #DIVERSE} degrees from the others, otherwise moved: the second to a
+     * third of the way round from the main colour, on its own side, the third
+     * to the middle of the wider gap between the other two, so the keys always
+     * show a spread of
+     * colours even when the lattice is all one family.
+     */
+    static double[] diverse(double[] hues) {
+        double main = hues[0];
+        double second = hues[1], third = hues[2];
+        double side = ThemeFollower.arc(second - main) >= 0 ? 1 : -1;
+        if (Math.abs(ThemeFollower.arc(second - main)) < DIVERSE) second = ThemeFollower.wrap(main + 120 * side);
+        if (Math.abs(ThemeFollower.arc(third - main)) < DIVERSE || Math.abs(ThemeFollower.arc(third - second)) < DIVERSE) {
+            // The middle of the wider gap between the other two: at least 90 degrees from each.
+            double between = ThemeFollower.arc(second - main);
+            third = ThemeFollower.wrap(main + between / 2 + 180);
+        }
+        return new double[] {main, second, third};
+    }
 
     /** A letter's colour as the colours flow: the loop shifted by the phase (0 to 1, once round). */
     static int flowingLetterAt(double[] hues, double position, double phase) {

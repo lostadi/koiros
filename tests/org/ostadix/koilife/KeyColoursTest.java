@@ -14,6 +14,7 @@ public final class KeyColoursTest {
         redrawsOnlyWhenColoursMove();
         flowLoopsWithoutASeam();
         newColoursGlideIn();
+        paletteIsAlwaysDiverse();
         System.out.println("KeyColoursTest passed: " + checks + " checks");
     }
 
@@ -99,6 +100,30 @@ public final class KeyColoursTest {
         near(shown[2], 230, 1e-9, "Did not glide halfway");
         KeyColours.ease(shown, new double[] {10, 100, 260}, 7);
         near(shown[2], 260, 1e-9, "A full step did not arrive");
+    }
+
+    private static void paletteIsAlwaysDiverse() {
+        java.util.Random random = new java.util.Random(11);
+        for (int trial = 0; trial < 20000; trial++) {
+            double[] h = {random.nextDouble() * 360, random.nextDouble() * 360, random.nextDouble() * 360};
+            if (trial % 3 == 0) { h[1] = h[0] + random.nextGaussian() * 15; h[2] = h[0] + random.nextGaussian() * 15; }
+            double[] d = KeyColours.diverse(h);
+            near(d[0], h[0], 1e-9, "The main colour moved");
+            for (int a = 0; a < 3; a++)
+                for (int b = a + 1; b < 3; b++)
+                    check(Math.abs(ThemeFollower.arc(d[a] - d[b])) >= KeyColours.DIVERSE - 1e-9,
+                        "Colours " + java.util.Arrays.toString(d) + " from " + java.util.Arrays.toString(h) + " are not diverse");
+        }
+        double[] spread = {10, 130, 250};
+        double[] kept = KeyColours.diverse(spread);
+        for (int k = 0; k < 3; k++) near(kept[k], spread[k], 1e-9, "Already diverse colours were moved");
+        // Across the keyboard, the whole loop shows: every colour appears somewhere.
+        for (int k = 0; k < 3; k++) {
+            boolean shows = false;
+            for (double x = 0; x <= 1; x += .01)
+                shows |= Math.abs(ThemeFollower.arc(KeyColours.loopHueAt(kept, .37 + x * KeyColours.SPAN) - kept[k])) < 3;
+            check(shows, "Colour " + k + " does not show across the keyboard");
+        }
     }
 
     private static double luminance(int rgb) {

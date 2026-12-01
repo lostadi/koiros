@@ -72,7 +72,7 @@ public final class KoirosKeys {
             if (Double.isNaN(shown[0])) System.arraycopy(hues, 0, shown, 0, 3);
             else if (now > shownAt) KeyColours.ease(shown, hues, 1 - Math.exp(-(now - shownAt) / GLIDE_MS));
             shownAt = now;
-            return shown.clone();
+            return KeyColours.diverse(shown);
         }
     }
 
