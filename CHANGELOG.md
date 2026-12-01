@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9 — The whole theme in diverse colours; taps spread through the pond
+
+- **A diverse system theme.** Android's theme (quick settings, notifications, Settings, Material apps) and Termux now get the keyboard's diverse palette: the pond's main colour, with the second and third at least 90 degrees from the others on the colour circle, moved round when the lattice is all one family. Toggles, sliders, notification accents and the terminal's tints no longer share one hue. On the test phone the system's three accents went from two reds 12 degrees apart to green, blue and magenta 96 to 135 degrees apart. The theme still changes at most every 30 seconds: every change restyles each open app, so it cannot flow per frame as the keyboard does.
+- **Taps spread colour through the wallpaper's life.** With **Touch ripples** on, a tap on the lattice seeds a burst of life where the finger lifts, painted in whichever of the pond's diverse colours is farthest from the colour already there, and flashes. The Life world carries the colour outward, since colour spreads along living cells, and the dots take it on as it passes: presses on the keyboard and taps on the home screen now behave alike.
+
 ## 3.8 — Presses spread like life, on the GPU
 
 - **Pressing changes the colours, and it spreads.** The keys are cells of a small life world. A press lights its key in whichever of the lattice's colours is farthest from its own, and the light spreads a generation every 90 ms in the manner of the Game of Life: a resting key comes alive when one or two of its neighbours are lit, not three or more, so crowded keys stay dark and waves leave gaps. A lit key rests two generations (an excitable medium, as in Greenberg and Hastings), so the light travels outward; where waves meet they cancel or blend their colours. Each wave lights a key at most once, so every wave dies away. Keys keep a stain of the wave's colour, fading over about a second and a half, and flash brighter while lit.
