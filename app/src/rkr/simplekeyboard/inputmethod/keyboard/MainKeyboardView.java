@@ -296,6 +296,7 @@ public final class MainKeyboardView extends KeyboardView implements MoreKeysPane
     @Override
     public void onKeyPressed(final Key key, final boolean withPreview) {
         key.onPressed();
+        if (withPreview) koirosPress(key); // Koiros: a press spreads colour across the keys
         invalidateKey(key);
         if (withPreview && !key.noKeyPreview()) {
             showKeyPreview(key);

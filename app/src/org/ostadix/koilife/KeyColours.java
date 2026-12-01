@@ -45,6 +45,34 @@ final class KeyColours {
     }
 
     /**
+     * The colour a press brings: whichever of the lattice's three colours is
+     * farthest from the key's colour now, so a press always shows; if the three
+     * are close together, a colour well round the circle instead.
+     */
+    static double pressHue(double[] hues, double current) {
+        double best = hues[0], far = -1;
+        for (double h : hues) {
+            double d = Math.abs(ThemeFollower.arc(h - current));
+            if (d > far) { far = d; best = h; }
+        }
+        return far >= 60 ? best : ThemeFollower.wrap(current + 150);
+    }
+
+    /**
+     * A key's letter with the life world over it: the flowing colour pulled
+     * toward the wave's colour by its stain, and while the key is lit, a flash
+     * toward white.
+     */
+    static int livingLetter(double flowing, double wave, double stain, boolean lit) {
+        double s = Math.max(0, Math.min(1, stain));
+        int rgb = letter(ThemeFollower.wrap(flowing + ThemeFollower.arc(wave - flowing) * s));
+        if (!lit) return rgb;
+        int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+        r += (255 - r) * 2 / 5; g += (255 - g) * 2 / 5; b += (255 - b) * 2 / 5;
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /**
      * Moves the shown hues toward the wallpaper's, the short way round, by the
      * fraction of the remaining distance that has elapsed, so new colours glide
      * in rather than jump.

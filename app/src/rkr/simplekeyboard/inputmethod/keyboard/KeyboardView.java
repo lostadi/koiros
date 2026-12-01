@@ -173,6 +173,7 @@ public class KeyboardView extends View {
         final SharedPreferences prefs = PreferenceManagerCompat.getDeviceSharedPreferences(getContext());
         mCustomColor = Settings.readKeyboardColor(prefs, getContext());
         mTheme = Settings.getKeyboardTheme(getContext());
+        koirosBuildLife(keyboard);
         invalidateAllKeys();
         requestLayout();
     }
@@ -393,8 +394,7 @@ public class KeyboardView extends View {
             }
 
             // Koiros: each letter in the lattice's colour for where its key sits.
-            paint.setColor(org.ostadix.koilife.KoirosKeys.letter(getContext(), keyPosition(key),
-                    key.selectTextColor(params)));
+            paint.setColor(koirosColour(key, key.selectTextColor(params), false));
             // Set a drop shadow for the text if the shadow radius is positive value.
             if (mKeyTextShadowRadius > 0.0f) {
                 paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor);
@@ -414,8 +414,7 @@ public class KeyboardView extends View {
         if (hintLabel != null) {
             paint.setTextSize(key.selectHintTextSize(params));
             // Koiros: hint letters in the lattice's colour too.
-            paint.setColor(org.ostadix.koilife.KoirosKeys.hint(getContext(), keyPosition(key),
-                    key.selectHintTextColor(params)));
+            paint.setColor(koirosColour(key, key.selectHintTextColor(params), true));
             // TODO: Should add a way to specify type face for hint letters
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             blendAlpha(paint, params.mAnimAlpha);
@@ -464,8 +463,7 @@ public class KeyboardView extends View {
             }
             final int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
             // Koiros: icons (shift, delete, enter) in the lattice's colour as well.
-            icon.setColorFilter(org.ostadix.koilife.KoirosKeys.letter(getContext(), keyPosition(key),
-                    Color.WHITE), PorterDuff.Mode.SRC_IN);
+            icon.setColorFilter(koirosColour(key, Color.WHITE, false), PorterDuff.Mode.SRC_IN);
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
         }
     }
@@ -499,10 +497,52 @@ public class KeyboardView extends View {
                 mKoirosFlowing = false;
                 return;
             }
+            final long now = android.os.SystemClock.uptimeMillis();
+            if (mKoirosLifeAt > 0) org.ostadix.koilife.KoirosKeys.advance(mKoirosLife, now - mKoirosLifeAt);
+            mKoirosLifeAt = now;
             invalidateAllKeys();
             postOnAnimationDelayed(this, org.ostadix.koilife.KoirosKeys.frameMillis(getContext()));
         }
     };
+
+    // Koiros: the keys as a small life world; presses light a key and spread.
+    private Object mKoirosLife;
+    private final java.util.IdentityHashMap<Key, Integer> mKoirosCells = new java.util.IdentityHashMap<>();
+    private long mKoirosLifeAt;
+
+    private void koirosBuildLife(final Keyboard keyboard) {
+        mKoirosCells.clear();
+        final java.util.List<Key> keys = keyboard.getSortedKeys();
+        final int n = keys.size();
+        final float[] left = new float[n], top = new float[n], right = new float[n], bottom = new float[n];
+        for (int i = 0; i < n; i++) {
+            final Key key = keys.get(i);
+            mKoirosCells.put(key, i);
+            left[i] = key.getX();
+            top[i] = key.getY();
+            right[i] = key.getX() + key.getWidth();
+            bottom[i] = key.getY() + key.getHeight();
+        }
+        mKoirosLife = org.ostadix.koilife.KoirosKeys.life(left, top, right, bottom,
+                keyboard.mMostCommonKeyWidth, keyboard.mMostCommonKeyHeight);
+        mKoirosLifeAt = 0;
+    }
+
+    /** A key's colour: the flowing lattice colours, with any wave of presses over it. */
+    private int koirosColour(final Key key, final int fallback, final boolean hint) {
+        final Integer cell = mKoirosCells.get(key);
+        return org.ostadix.koilife.KoirosKeys.living(getContext(), keyPosition(key), fallback,
+                mKoirosLife, cell == null ? -1 : cell, hint);
+    }
+
+    /** A press lights its key in a new lattice colour, and the light spreads. */
+    protected void koirosPress(final Key key) {
+        final Integer cell = mKoirosCells.get(key);
+        if (cell == null || !org.ostadix.koilife.KoirosKeys.flows(getContext())) return;
+        org.ostadix.koilife.KoirosKeys.press(mKoirosLife, cell,
+                org.ostadix.koilife.KoirosKeys.pressHue(getContext(), keyPosition(key)));
+        koirosFlow();
+    }
 
     private void koirosFlow() {
         if (mKoirosFlowing || !isAttachedToWindow() || !isShown()) return;

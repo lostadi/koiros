@@ -139,6 +139,53 @@ public final class KoirosKeys {
         return h == null ? fallback : KeyColours.flowingLetterAt(h, position, phase());
     }
 
+    /** The flowing hue at a position across the keyboard now; NaN before any colours. */
+    public static double hueAt(Context context, float position) {
+        double[] h = current(context);
+        return h == null ? Double.NaN : KeyColours.loopHueAt(h, phase() + position * KeyColours.SPAN);
+    }
+
+    /** The colour a press at this position brings to the keyboard's life world; NaN before any colours. */
+    public static double pressHue(Context context, float position) {
+        double[] h = current(context);
+        return h == null ? Double.NaN : KeyColours.pressHue(h, hueAt(context, position));
+    }
+
+    /**
+     * A letter's colour with presses spreading over the keys: the flowing
+     * colour, stained by the wave that last lit this key ({@code life} may be
+     * null). Hints are a little softer.
+     */
+    public static int living(Context context, float position, int fallback, Object life, int cell, boolean hint) {
+        double flowing = hueAt(context, position);
+        if (Double.isNaN(flowing)) return fallback;
+        int rgb;
+        if (life instanceof KeyLife && cell >= 0 && cell < ((KeyLife) life).size()) {
+            KeyLife world = (KeyLife) life;
+            rgb = KeyColours.livingLetter(flowing, world.hue(cell), world.stain(cell), world.lit(cell));
+        } else {
+            rgb = KeyColours.letter(flowing);
+        }
+        return hint ? rgb & 0x00FFFFFF | 0xC0000000 : rgb;
+    }
+
+    /** A life world for these keys (rectangles in the view's pixels). */
+    public static Object life(float[] left, float[] top, float[] right, float[] bottom, float keyWidth, float keyHeight) {
+        return new KeyLife(left, top, right, bottom, keyWidth * .4f, keyHeight * .4f);
+    }
+
+    public static void press(Object life, int cell, double hue) {
+        if (life instanceof KeyLife && !Double.isNaN(hue)) ((KeyLife) life).press(cell, hue);
+    }
+
+    public static void advance(Object life, long ms) {
+        if (life instanceof KeyLife) ((KeyLife) life).advance(ms);
+    }
+
+    public static boolean busy(Object life) {
+        return life instanceof KeyLife && ((KeyLife) life).busy();
+    }
+
     /** A hint letter's colour at a position across the keyboard. */
     public static int hint(Context context, float position, int fallback) {
         double[] h = current(context);
