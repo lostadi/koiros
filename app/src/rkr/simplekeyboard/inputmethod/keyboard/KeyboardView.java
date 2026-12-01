@@ -495,12 +495,18 @@ public class KeyboardView extends View {
         @Override public void run() {
             if (!isShown() || !org.ostadix.koilife.KoirosKeys.flows(getContext())) {
                 mKoirosFlowing = false;
+                if (mKoirosGpu && !org.ostadix.koilife.KoirosKeys.flows(getContext())) {
+                    mKoirosGpu = false;
+                    if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(null);
+                    invalidateAllKeys();
+                }
                 return;
             }
             final long now = android.os.SystemClock.uptimeMillis();
             if (mKoirosLifeAt > 0) org.ostadix.koilife.KoirosKeys.advance(mKoirosLife, now - mKoirosLifeAt);
             mKoirosLifeAt = now;
-            invalidateAllKeys();
+            koirosChoosePath();
+            if (!mKoirosGpu) invalidateAllKeys();
             postOnAnimationDelayed(this, org.ostadix.koilife.KoirosKeys.frameMillis(getContext()));
         }
     };
@@ -526,10 +532,57 @@ public class KeyboardView extends View {
         mKoirosLife = org.ostadix.koilife.KoirosKeys.life(left, top, right, bottom,
                 keyboard.mMostCommonKeyWidth, keyboard.mMostCommonKeyHeight);
         mKoirosLifeAt = 0;
+        mKoirosRects = new float[][] {left, top, right, bottom};
+        koirosShaderKeys();
+    }
+
+    // Koiros: on Android 13+, with the GPU drawing this view, a shader colours the letters.
+    private org.ostadix.koilife.KeyShader mKoirosShader;
+    private boolean mKoirosGpu;
+    private float[][] mKoirosRects;
+
+    private void koirosShaderKeys() {
+        if (mKoirosShader == null || mKoirosRects == null) return;
+        final float[][] r = mKoirosRects;
+        final int n = r[0].length;
+        final float[] l = new float[n], t = new float[n], rt = new float[n], b = new float[n];
+        for (int i = 0; i < n; i++) {
+            l[i] = r[0][i] + getPaddingLeft(); rt[i] = r[2][i] + getPaddingLeft();
+            t[i] = r[1][i] + getPaddingTop(); b[i] = r[3][i] + getPaddingTop();
+        }
+        mKoirosShader.keys(l, t, rt, b);
+    }
+
+    /** Puts this frame's colours on the GPU; false (and the CPU path) if that cannot be done. */
+    private boolean koirosGpuFrame() {
+        if (mKoirosShader == null) return false;
+        try {
+            final android.graphics.RenderEffect effect =
+                    mKoirosShader.frame(getContext(), mKoirosLife, getWidth());
+            if (effect == null) return false;
+            setRenderEffect(effect);
+            return true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("KoirosKeys", "GPU colours off: " + e);
+            mKoirosShader = null;
+            return false;
+        }
+    }
+
+    /** Chooses the GPU or CPU path for this frame, redrawing the letters if the path changed. */
+    private void koirosChoosePath() {
+        final boolean gpu = koirosGpuFrame();
+        if (gpu != mKoirosGpu) {
+            mKoirosGpu = gpu;
+            if (!gpu && android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(null);
+            invalidateAllKeys();
+        }
     }
 
     /** A key's colour: the flowing lattice colours, with any wave of presses over it. */
     private int koirosColour(final Key key, final int fallback, final boolean hint) {
+        // On the GPU path the letters are drawn white once, and the shader colours them.
+        if (mKoirosGpu) return hint ? 0xC0FFFFFF : 0xFFFFFFFF;
         final Integer cell = mKoirosCells.get(key);
         return org.ostadix.koilife.KoirosKeys.living(getContext(), keyPosition(key), fallback,
                 mKoirosLife, cell == null ? -1 : cell, hint);
@@ -561,6 +614,15 @@ public class KeyboardView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         org.ostadix.koilife.KoirosKeys.listen(mKoirosRedraw);
+        if (mKoirosShader == null && android.os.Build.VERSION.SDK_INT >= 33 && isHardwareAccelerated()) {
+            try {
+                mKoirosShader = new org.ostadix.koilife.KeyShader();
+                koirosShaderKeys();
+            } catch (RuntimeException e) {
+                android.util.Log.w("KoirosKeys", "No GPU colours: " + e);
+                mKoirosShader = null;
+            }
+        }
         koirosFlow();
     }
 

@@ -76,6 +76,12 @@ public final class KoirosKeys {
         }
     }
 
+    /** The keyboard's three colours now (diverse, gliding); null before the wallpaper has shown any. */
+    static double[] huesNow(Context context) { return current(context); }
+
+    /** Where the flow is now, for the GPU path. */
+    static double phaseNow() { return phase(); }
+
     /** Where the flow is now, 0 to 1, once round every {@link #LOOP_MS}. */
     private static double phase() {
         return flows ? (SystemClock.uptimeMillis() % LOOP_MS) / (double) LOOP_MS : 0;

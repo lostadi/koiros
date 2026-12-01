@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8 — Presses spread like life, on the GPU
+
+- **Pressing changes the colours, and it spreads.** The keys are cells of a small life world. A press lights its key in whichever of the lattice's colours is farthest from its own, and the light spreads a generation every 90 ms in the manner of the Game of Life: a resting key comes alive when one or two of its neighbours are lit, not three or more, so crowded keys stay dark and waves leave gaps. A lit key rests two generations (an excitable medium, as in Greenberg and Hastings), so the light travels outward; where waves meet they cancel or blend their colours. Each wave lights a key at most once, so every wave dies away. Keys keep a stain of the wave's colour, fading over about a second and a half, and flash brighter while lit.
+- **Always a diverse palette.** The keyboard's three colours stand at least 90 degrees apart on the colour circle: when the lattice is all one family, the second and third are moved round the circle (the main colour stays). The whole loop now spans the keyboard, so all three colours always show.
+- **On the GPU.** On Android 13 and newer the letters are drawn once, in white, and a shader colours them on the GPU each frame, per pixel, so colour runs smoothly even across one letter. Only a few numbers go to the GPU each frame instead of every letter being drawn again; on the test phone the keyboard's CPU use fell from about 16% to 12% of one core. Older Android versions, and any phone where the shader cannot load, colour the letters on the CPU as before.
+
 ## 3.7.2 — The keyboard's colours flow
 
 - **Letters change colour in real time.** While the Koiros keyboard is on screen, the lattice's three colours loop across the keys (main, second, third and back), once round every 12 seconds, with about 60% of the loop across the keyboard at once. It draws about 30 frames a second (15 in Battery Saver), only while the keyboard is showing; on the test phone that is 5 ms a frame and about 16% of one CPU core. With Android's animations turned off, the letters hold still.
