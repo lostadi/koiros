@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.ostadix.koilife" android:versionCode="19" android:versionName="3.6">
+    package="org.ostadix.koilife" android:versionCode="20" android:versionName="3.7">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Know my day: which apps were used, read on the phone only. Koiros has no
@@ -12,6 +12,8 @@
          ask Termux to recolour itself. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Koiros keyboard (3.7): key-press vibration, as Simple Keyboard has it. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="true" />
     <application android:label="Koiros" android:icon="@drawable/pond_icon"
         android:theme="@style/AppTheme" android:allowBackup="true"
@@ -45,5 +47,21 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/keyboard_tap_service" />
         </service>
+        <!-- Koiros keyboard (3.7): Simple Keyboard (Apache-2.0, rkkr/simple-keyboard),
+             with its letters drawn in the lattice's live colours. A keyboard sees what
+             is typed; Koiros still has no internet permission, so nothing can leave. -->
+        <service android:name="rkr.simplekeyboard.inputmethod.latin.LatinIME"
+            android:label="@string/english_ime_name" android:directBootAware="true" android:exported="false"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+        <activity android:name="rkr.simplekeyboard.inputmethod.latin.settings.SettingsActivity"
+            android:label="@string/english_ime_name" android:exported="true"
+            android:theme="@style/platformSettingsTheme" />
+        <receiver android:name="rkr.simplekeyboard.inputmethod.latin.SystemBroadcastReceiver"
+            android:exported="false">
+            <intent-filter><action android:name="android.intent.action.LOCALE_CHANGED" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -169,22 +169,25 @@ public final class PondWallpaperService extends WallpaperService {
             renderer.setHome(layout, layout == null ? 0 : layout.pageShift(HomeLayout.liveOffset, HomeLayout.liveStep, width));
         }
         /**
-         * Every five seconds of drawing, reads which colours dominate the screen; when
-         * they have moved far enough, the phone's theme and Termux follow, written on the
-         * background thread. Previews never touch the theme.
+         * Every five seconds of drawing, reads which colours dominate the screen. The
+         * Koiros keyboard takes them at once (same app, no permission); when they have
+         * moved far enough, the phone's theme and Termux follow, written on the
+         * background thread. Previews never touch the theme or the keyboard.
          */
         private void followTheme() {
-            if (isPreview() || dayHandler == null || !themeFollow) return;
-            // Battery Saver or a low, unplugged battery: the theme holds still.
+            if (isPreview() || dayHandler == null) return;
+            // Battery Saver or a low, unplugged battery: the colours hold still.
             if (powerSave || sleepy) return;
             long now = SystemClock.uptimeMillis();
             if (now - themeCheckedAt < THEME_CHECK_MS) return;
             themeCheckedAt = now;
-            if (!ThemeWriter.canWrite(PondWallpaperService.this) && !ThemeWriter.canTellTermux(PondWallpaperService.this)) return;
             follower.reset();
             renderer.showColors(follower);
             int found = follower.peaks(themeHues);
             follower.glide(themeHues, found, now, themeGlide);
+            KoirosKeys.publish(PondWallpaperService.this, themeGlide);
+            if (!themeFollow) return;
+            if (!ThemeWriter.canWrite(PondWallpaperService.this) && !ThemeWriter.canTellTermux(PondWallpaperService.this)) return;
             if (!follower.next(themeGlide, now, themeGlide)) return;
             final int seed = ThemeFollower.neon(themeGlide[0]);
             final int second = ThemeFollower.neon(themeGlide[1]), third = ThemeFollower.neon(themeGlide[2]);

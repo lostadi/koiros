@@ -1,116 +1,56 @@
 python^(
-# Koiros: a keyboard whose letters glow in the lattice's colours.
+# Koiros 3.7: the Koiros keyboard, its letters in the lattice's colours.
 #
-# Run from the Koiros repository root, on the phone, in Termux, with root:
+# Run on the phone, in Termux, with root (no repository needed):
 #     o run ostadix/keyboard.O
-# Undo (puts back the keyboard and HeliBoard settings you had before):
+# Undo (puts back the keyboard you had before the first run):
 #     KOIROS_KEYBOARD=undo o run ostadix/keyboard.O
 #
-# Gboard reads only the picture from a custom theme, so its letters stay white
-# whatever the theme says. HeliBoard (helium314.keyboard, open source) has a
-# User-Defined colour scheme with its own letter colour. This makes HeliBoard
-# the keyboard and paints that scheme from the pond: letters in its main neon,
-# hints in its second, the Enter key in its third, on near-black keys. From
-# then on Koiros's colour script repaints it as the pond's colours drift (at
-# most every five minutes, only while the keyboard is hidden). Everything is
-# backed up first.
+# Koiros 3.7 carries its own keyboard, Simple Keyboard (Apache-2.0) with each
+# letter drawn in the lattice's colour for where its key sits. The wallpaper
+# hands it the colours directly, so it needs no permission or root to stay in
+# step. This program only switches to it (the same as choosing "Koiros
+# keyboard" in Android's keyboard settings) and keeps the previous keyboard
+# enabled, so the globe key or the keyboard picker can always switch back.
 import os
 import pathlib
-import re
-import shutil
 import subprocess
-import time
 
-root = pathlib.Path.cwd()
-if not (root / "tools/termux/koiros-heliboard.py").is_file():
-    raise RuntimeError("Run this Ostadix program from the Koiros repository root")
-HELI = "helium314.keyboard"
-IME = HELI + "/.latin.LatinIME"
-PREFS = f"/data/user_de/0/{HELI}/shared_prefs/{HELI}_preferences.xml"
-home = pathlib.Path.home()
-termux = home / ".termux"
-backups = home / "work/backups"
+KOIROS = "org.ostadix.koilife/rkr.simplekeyboard.inputmethod.latin.LatinIME"
+backups = pathlib.Path.home() / "work/backups"
 backups.mkdir(parents=True, exist_ok=True)
-stamp = time.strftime("%Y%m%d-%H%M%S")
+# The keyboard before Koiros's first switch; later runs never overwrite it.
+first = backups / "keyboard-before-koiros.txt"
+undo = os.environ.get("KOIROS_KEYBOARD", "") == "undo"
 done = []
 
 def su(command):
     result = subprocess.run(["su", "-c", command], capture_output=True, text=True)
     return result.returncode, (result.stdout + result.stderr).strip()
 
-def install_prefs(local):
-    code, owner = su(f"stat -c %u:%g {PREFS}")
-    if code:
-        raise RuntimeError("HeliBoard preferences not found: " + owner)
-    code, label = su(f"ls -Z {PREFS}")
-    label = label.split()[0]
-    code, out = su(f"am force-stop {HELI} && cp '{local}' {PREFS} && chown {owner} {PREFS}"
-                   f" && chmod 660 {PREFS} && chcon {label} {PREFS}")
-    if code:
-        raise RuntimeError("Could not write HeliBoard preferences: " + out)
+code, listed = su("ime list -s -a")
+if KOIROS not in listed.split():
+    raise RuntimeError("The Koiros keyboard is not installed: install Koiros 3.7 or newer")
+code, before = su("settings get secure default_input_method")
 
-code, out = su(f"pm path {HELI}")
-if code or not out:
-    raise RuntimeError("HeliBoard is not installed")
-
-if os.environ.get("KOIROS_KEYBOARD", "") == "undo":
-    kept = sorted(backups.glob("heliboard-*.xml"))
-    ime = sorted(backups.glob("keyboard-ime-*.txt"))
-    if kept:
-        install_prefs(kept[-1])
-        done.append("put back HeliBoard settings from " + kept[-1].name)
-    if ime:
-        before = ime[-1].read_text().strip()
-        su(f"ime set {before}")
-        done.append("keyboard set back to " + before)
-    (termux / ".koiros-keyboard").unlink(missing_ok=True)
-    code, now = su("settings get secure default_input_method")
-    __oval_result__ = {"ok": True, "undo": True, "keyboard": now, "steps": done}
+if undo:
+    if not first.exists():
+        raise RuntimeError("No keyboard was saved before Koiros's: nothing to put back")
+    want = first.read_text().strip()
+    code, out = su(f"ime enable {want} && ime set {want}")
+    if code:
+        raise RuntimeError("Could not switch back: " + out)
+    done.append("keyboard set back to " + want)
 else:
-    # Back up the keyboard in use and HeliBoard's settings.
-    code, before = su("settings get secure default_input_method")
-    (backups / f"keyboard-ime-{stamp}.txt").write_text(before + "\n")
-    code, prefs = su(f"cat {PREFS}")
+    want = KOIROS
+    if not first.exists() and before != KOIROS:
+        first.write_text(before + "\n")
+        done.append("saved the keyboard in use (" + before + ") to work/backups/" + first.name)
+    code, out = su(f"ime enable {KOIROS} && ime set {KOIROS}")
     if code:
-        raise RuntimeError("Could not read HeliBoard preferences: " + prefs)
-    (backups / f"heliboard-{stamp}.xml").write_text(prefs + "\n")
-    done.append(f"backed up keyboard ({before}) and HeliBoard settings to work/backups")
+        raise RuntimeError("Could not switch to the Koiros keyboard: " + out)
+    done.append("the Koiros keyboard is the keyboard; the previous one stays enabled")
 
-    # Koiros's colour script and its helpers.
-    for name in ("koiros-colors.sh", "koiros-heliboard.py", "koiros-keyboard.py"):
-        script = termux / name
-        shutil.copy2(root / "tools/termux" / name, script)
-        script.chmod(0o700)
-    done.append("installed the colour scripts in ~/.termux")
-
-    # The pond's three colours as the theme has them now.
-    code, theme = su("settings get secure theme_customization_overlay_packages")
-    found = re.search(r'system_palette":"([0-9A-Fa-f]{6})', theme)
-    if not found:
-        raise RuntimeError("Koiros is not following the wallpaper yet (no theme seed)")
-    colours = [found.group(1).upper()]
-    for role in ("secondary", "tertiary"):
-        code, out = su(f"cmd overlay lookup android android:color/system_palette_key_color_{role}_dark")
-        m = re.search(r"#[0-9a-fA-F]{2}([0-9a-fA-F]{6})\s*$", out)
-        if m:
-            colours.append(m.group(1).upper())
-    done.append("pond colours " + " ".join("#" + c for c in colours))
-
-    # Paint HeliBoard's User-Defined scheme and make it the keyboard.
-    source, painted = termux / "heliboard-in.xml", termux / "heliboard-out.xml"
-    source.write_text(prefs + "\n")
-    subprocess.run(["python3", str(root / "tools/termux/koiros-heliboard.py"), *colours, str(source), str(painted)], check=True)
-    install_prefs(painted)
-    source.unlink(); painted.unlink()
-    code, out = su(f"ime enable {IME} && ime set {IME}")
-    if code:
-        raise RuntimeError("Could not switch to HeliBoard: " + out)
-    (termux / ".koiros-keyboard").write_text(f"{int(time.time())} {colours[0]} 1\n")
-    done.append("HeliBoard is the keyboard, in the pond's colours")
-
-    code, now = su("settings get secure default_input_method")
-    code, check = su(f"cat {PREFS}")
-    ok = now == IME and ('"name":"text"' in check or "&quot;name&quot;:&quot;text&quot;" in check) and "User-Defined" in check
-    done.append("checked: " + ("in effect" if ok else "NOT in effect"))
-    __oval_result__ = {"ok": ok, "undo": False, "keyboard": now, "steps": done}
+code, now = su("settings get secure default_input_method")
+__oval_result__ = {"ok": now == want, "keyboard": now, "undo": undo, "steps": done}
 )_python

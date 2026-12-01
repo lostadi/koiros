@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 28 November 2026.
+Last updated: 1 December 2026.
 
 Koiros runs its simulations and rendering on your Android device. It does not
 request Internet access and includes no advertising, analytics, account
@@ -56,6 +56,18 @@ With the permissions below granted, Koiros writes one system setting, `theme_cus
 
 - `WRITE_SECURE_SETTINGS` can be granted only from a computer (`adb shell pm grant org.ostadix.koilife android.permission.WRITE_SECURE_SETTINGS`) or with root. Revoke it with `pm revoke`.
 - `com.termux.permission.RUN_COMMAND` lets Koiros run that one script. It also needs `allow-external-apps = true` in `~/.termux/termux.properties`, which lets any app holding this permission run Termux commands; only apps you grant it to can.
+
+## Koiros keyboard (optional)
+
+The Koiros keyboard (Simple Keyboard, built into Koiros) is off until you choose
+it in Android's keyboard settings. Like any keyboard it receives what you type,
+in order to type it. It has no word suggestions or learning: it keeps no typing
+history, dictionary or clipboard of its own, and logs no keys. Koiros has no
+internet permission, so nothing typed can leave the phone through it. Its
+settings (layout, sound, vibration) are kept in Koiros's private preferences.
+The wallpaper keeps the three hues it last handed the keyboard (three numbers)
+in Koiros's device storage. The keyboard asks for `VIBRATE`, for key-press
+vibration only.
 
 ## Permissions and diagnostics
 

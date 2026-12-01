@@ -49,8 +49,6 @@ surfaces() {
 # most once a minute. Two file names alternate so Gboard never shows a cached one.
 gboard=/data/data/com.google.android.inputmethod.latin
 gprefs=/data/user_de/0/com.google.android.inputmethod.latin/shared_prefs/com.google.android.inputmethod.latin_preferences.xml
-heli=helium314.keyboard
-hprefs=/data/user_de/0/$heli/shared_prefs/${heli}_preferences.xml
 stamp="$dir/.koiros-keyboard"
 keyboard() {
     command -v su >/dev/null 2>&1 || return 0
@@ -71,18 +69,12 @@ keyboard() {
         }
         BEGIN { d = hue(a) - hue(b); if (d < 0) d = -d; if (d > 180) d = 360 - d; exit d >= 20 ? 0 : 1 }' || return 0
     su -c "dumpsys input_method | grep -q 'mInputShown=true'" 2>/dev/null && return 0
-    # HeliBoard can colour its letters (Gboard only takes a picture): its
-    # User-Defined scheme is rewritten, and it is restarted while hidden.
-    if [ "$(su -c 'settings get secure default_input_method' 2>/dev/null)" = "$heli/.latin.LatinIME" ]; then
-        su -c "cat $hprefs" > "$dir/heliboard-in.xml" 2>/dev/null \
-            && python3 "$dir/koiros-heliboard.py" "$k1" "$k2" "$k3" "$dir/heliboard-in.xml" "$dir/heliboard-out.xml" \
-            && su -c "owner=\$(stat -c %u:%g $hprefs) && label=\$(ls -Z $hprefs | awk '{print \$1}') \
-                && am force-stop $heli && cp '$dir/heliboard-out.xml' $hprefs && chown \$owner $hprefs \
-                && chmod 660 $hprefs && chcon \$label $hprefs" >/dev/null 2>&1 \
-            && echo "$now $1 ${4:-1}" > "$stamp"
-        rm -f "$dir/heliboard-in.xml" "$dir/heliboard-out.xml"
-        return 0
-    fi
+    # Only while Gboard is the keyboard: the Koiros keyboard takes the lattice's
+    # colours itself, and restarting Gboard behind it would be wasted work.
+    case "$(su -c 'settings get secure default_input_method' 2>/dev/null)" in
+        com.google.android.inputmethod.latin/*) ;;
+        *) return 0;;
+    esac
     slot=$(( 1 - ${4:-1} ))
     name="user_theme_package_00999999999999${slot}_00.zip"
     python3 "$dir/koiros-keyboard.py" "$k1" "$k2" "$k3" "$dir/koiros-keyboard.zip" || return 0

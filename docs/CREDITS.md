@@ -46,6 +46,20 @@ Koiros extends that behavior with nine independently seeded fields,
 elapsed-time simulation clocks, spatial Fourier projections, smooth visual
 responses, and optional renewal of settled patterns.
 
+## Simple Keyboard
+
+- **Author:** rkkr and contributors, based on the Android Open Source Project's LatinIME (Copyright (C) The Android Open Source Project).
+- **Source:** [Simple Keyboard on GitHub](https://github.com/rkkr/simple-keyboard), version 6.8.
+- **Source revision:** `a053c4ca3b61182fc407096ff207d579e5471944`.
+- **License:** Apache License 2.0; [unmodified license text](../LICENSES/Simple-Keyboard-Apache-2.0.txt). Its source files keep their own notices.
+- **Contribution used:** the whole keyboard, as the **Koiros keyboard**: its Java sources under
+  [`app/src/rkr/`](../app/src/rkr/simplekeyboard) and its resources in `app/res`.
+  Koiros changes only `KeyboardView.java` (letters, hints, icons and background drawn
+  in the lattice's colours; each change is marked `Koiros:`) and the default theme in
+  `KeyboardTheme.java` (dark with borders). The colours come from
+  [`KoirosKeys.java`](../app/src/org/ostadix/koilife/KoirosKeys.java) and
+  [`KeyColours.java`](../app/src/org/ostadix/koilife/KeyColours.java).
+
 ## Koiros modifications
 
 The source was adapted and integrated during November 2026. Koiros adds the
