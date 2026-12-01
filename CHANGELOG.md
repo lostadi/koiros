@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Clear notifications
+
+- **iPhone-like notifications.** `ostadix/notifications.O` (root) gives the system's surface and text roles neutral greys in the manner of iOS, so notification cards stand clearly off the shade with white titles and light-grey text, while accents still follow the pond. Before, the Vibrant theme tinted cards and shade almost the same dark colour and turned secondary text orange. Android has no notification-only colour, so other Material You surfaces turn grey too. `koiros-colors.sh` lays the overlay on again after each theme change, because SystemUI rebuilds its own above it. Undo with `KOIROS_NOTIFICATIONS=undo o run ostadix/notifications.O`.
+
 ## 3.6 — The keyboard comes up on a double tap only
 
 - **Keyboard on double tap.** An optional accessibility service, **Koiros keyboard taps** (off until you turn it on in Settings → Accessibility), uses Android's own switch for hiding the on-screen keyboard. A single tap on a text box moves the cursor without bringing it up, and apps cannot open it by themselves. Two taps on the same box within 0.35 s, or a long press, let it up; if the app does not ask again, Koiros repeats the tap once. When the keyboard goes away or another app comes to the front, it stays down again. Works with Termux's terminal too. It learns only that a tap landed on a text box and where; it never reads text. Turning the service off returns the keyboard to normal.

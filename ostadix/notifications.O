@@ -1,0 +1,105 @@
+python^(
+# Koiros: clear, iPhone-like notifications while the theme follows the pond.
+#
+# Run from the Koiros repository root, on the phone, in Termux, with root:
+#     o run ostadix/notifications.O
+# Undo (puts every surface colour back to the pond's theme):
+#     KOIROS_NOTIFICATIONS=undo o run ostadix/notifications.O
+#
+# With the Vibrant theme seeded by the pond's neon, Android tints every
+# surface: notification cards became a dark brown (#391500) on a shade of
+# nearly the same brown, and secondary text turned orange. This adds a
+# separate fabricated overlay, koiros_surfaces, that gives the surface and
+# text roles neutral greys in the manner of iOS: cards that stand clearly off
+# the shade, white titles and light-grey body text. Accent colours (buttons,
+# switches, the keyboard) still follow the pond. Android has no
+# notification-only colour, so apps that use Material You surfaces turn grey
+# too. The koiros_theme overlay (secondary/tertiary) is untouched, and the two
+# set disjoint resources, so a theme change never undoes this one.
+import os
+import pathlib
+import shutil
+import subprocess
+import time
+
+if not (pathlib.Path.cwd() / "tools/termux/koiros-colors.sh").is_file():
+    raise RuntimeError("Run this Ostadix program from the Koiros repository root")
+OVERLAY = "com.android.shell:koiros_surfaces"
+backups = pathlib.Path.home() / "work/backups"
+backups.mkdir(parents=True, exist_ok=True)
+stamp = time.strftime("%Y%m%d-%H%M%S")
+done = []
+
+def su(command):
+    result = subprocess.run(["su", "-c", command], capture_output=True, text=True)
+    return result.returncode, (result.stdout + result.stderr).strip()
+
+# role: (dark, light). Dark follows iOS's system greys; light its grouped whites.
+ROLES = {
+    "surface":                   ("121214", "F2F2F7"),
+    "surface_dim":               ("0B0B0C", "E5E5EA"),
+    "surface_bright":            ("3A3A3C", "FFFFFF"),
+    "background":                ("121214", "F2F2F7"),
+    "surface_container_lowest":  ("000000", "FFFFFF"),
+    "surface_container_low":     ("1C1C1E", "F7F7FA"),
+    "surface_container":         ("242426", "F2F2F7"),
+    "surface_container_high":    ("2C2C2E", "FFFFFF"),
+    "surface_container_highest": ("3A3A3C", "E5E5EA"),
+    "surface_variant":           ("3A3A3C", "E5E5EA"),
+    "on_surface":                ("FFFFFF", "000000"),
+    "on_background":             ("FFFFFF", "000000"),
+    "on_surface_variant":        ("D1D1D6", "3C3C43"),
+    "outline":                   ("8E8E93", "8E8E93"),
+    "outline_variant":           ("48484A", "C6C6C8"),
+}
+wanted = {}
+for role, (dark, light) in ROLES.items():
+    wanted[f"system_{role}_dark"] = "ff" + dark.lower()
+    wanted[f"system_{role}_light"] = "ff" + light.lower()
+
+def lookup(name):
+    code, out = su(f"cmd overlay lookup android android:color/{name}")
+    return out.splitlines()[-1].split("#")[-1].lower() if code == 0 and "#" in out else None
+
+undo = os.environ.get("KOIROS_NOTIFICATIONS", "") == "undo"
+if undo:
+    # Without the staged file, Koiros's colour script stops laying it on again.
+    (pathlib.Path.home() / ".termux/koiros-surfaces.xml").unlink(missing_ok=True)
+    code, out = su(f"cmd overlay disable {OVERLAY}")
+    done.append("disabled koiros_surfaces" if code == 0 else "could not disable: " + out)
+    verified = None
+else:
+    before = {name: lookup(name) for name in wanted}
+    missing = [n for n, v in before.items() if v is None]
+    if missing:
+        raise RuntimeError("Android has no colour named: " + ", ".join(missing))
+    (backups / f"surfaces-{stamp}.txt").write_text("".join(f"{n} #{v}\n" for n, v in sorted(before.items())))
+    done.append(f"backed up {len(before)} surface colours to work/backups/surfaces-{stamp}.txt")
+    lines = ['<?xml version="1.0" encoding="utf-8"?>', "<overlay>"]
+    lines += [f'  <item target="color/{n}" value="0x{v}" />' for n, v in sorted(wanted.items())]
+    lines.append("</overlay>")
+    staged = pathlib.Path.home() / ".termux/koiros-surfaces.xml"
+    staged.write_text("\n".join(lines) + "\n")
+    code, out = su(f"cp '{staged}' /data/system/koiros-surfaces.xml"
+                   " && chown system:system /data/system/koiros-surfaces.xml"
+                   " && chmod 600 /data/system/koiros-surfaces.xml && restorecon /data/system/koiros-surfaces.xml"
+                   " && cmd overlay fabricate --target android --name koiros_surfaces --file /data/system/koiros-surfaces.xml"
+                   f" && cmd overlay enable {OVERLAY}")
+    su("rm -f /data/system/koiros-surfaces.xml")
+    if code:
+        raise RuntimeError("Overlay failed: " + out)
+    done.append(f"fabricated and enabled koiros_surfaces ({len(wanted)} colours)")
+    # SystemUI rebuilds its colour overlays above ours on every theme change;
+    # Koiros's colour script lays this one on again afterwards.
+    script = pathlib.Path.home() / ".termux/koiros-colors.sh"
+    shutil.copy2(pathlib.Path.cwd() / "tools/termux/koiros-colors.sh", script)
+    script.chmod(0o700)
+    done.append("installed " + str(script) + " (keeps the surfaces above each theme change)")
+    time.sleep(1)
+    after = {name: lookup(name) for name in wanted}
+    wrong = {n: v for n, v in after.items() if v != wanted[n]}
+    verified = not wrong
+    done.append("every colour in effect" if verified else "not in effect: " + ", ".join(sorted(wrong)))
+
+__oval_result__ = {"ok": verified is not False, "undo": undo, "steps": done}
+)_python

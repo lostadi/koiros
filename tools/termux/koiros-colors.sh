@@ -31,6 +31,18 @@ system_colours() {
         && cmd overlay enable $overlay; rm -f /data/system/koiros-theme.xml" >/dev/null 2>&1 || true
 }
 
+# Neutral, iPhone-like surfaces for notifications (ostadix/notifications.O).
+# SystemUI rebuilds its own colour overlays on every theme change, and each
+# rebuild lands above ours, so the surfaces overlay is laid on again after it.
+# The staged file is present only while the surfaces are turned on.
+surfaces() {
+    command -v su >/dev/null 2>&1 && [ -f "$dir/koiros-surfaces.xml" ] || return 0
+    su -c "cp '$dir/koiros-surfaces.xml' /data/system/koiros-surfaces.xml && chown system:system /data/system/koiros-surfaces.xml \
+        && chmod 600 /data/system/koiros-surfaces.xml; restorecon /data/system/koiros-surfaces.xml; \
+        cmd overlay fabricate --target android --name koiros_surfaces --file /data/system/koiros-surfaces.xml \
+        && cmd overlay enable com.android.shell:koiros_surfaces; rm -f /data/system/koiros-surfaces.xml" >/dev/null 2>&1 || true
+}
+
 # With root, Gboard wears one gradient of the pond's main colour (an image
 # theme Koiros redraws). Gboard reads its theme when it starts, so it is
 # restarted to pick up a new gradient, only while the keyboard is hidden and at
@@ -135,5 +147,6 @@ BEGIN {
 mv "$tmp" "$colors"
 reload
 [ $# -ge 3 ] && system_colours "$2" "$3"
+surfaces
 keyboard "$1"
 exit 0
