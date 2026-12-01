@@ -189,8 +189,12 @@ public final class PondWallpaperService extends WallpaperService {
             if (!themeFollow) return;
             if (!ThemeWriter.canWrite(PondWallpaperService.this) && !ThemeWriter.canTellTermux(PondWallpaperService.this)) return;
             if (!follower.next(themeGlide, now, themeGlide)) return;
-            final int seed = ThemeFollower.neon(themeGlide[0]);
-            final int second = ThemeFollower.neon(themeGlide[1]), third = ThemeFollower.neon(themeGlide[2]);
+            // The system theme and Termux get a diverse palette, as the keyboard does: the
+            // second and third colours at least 90 degrees from the others, so the theme is
+            // never one family (toggles, sliders, notification accents and Termux all differ).
+            final double[] spread = KeyColours.diverse(themeGlide);
+            final int seed = ThemeFollower.neon(spread[0]);
+            final int second = ThemeFollower.neon(spread[1]), third = ThemeFollower.neon(spread[2]);
             dayHandler.post(() -> ThemeWriter.apply(PondWallpaperService.this, seed, second, third));
         }
         private static final long THEME_CHECK_MS = 5000;
@@ -342,6 +346,7 @@ public final class PondWallpaperService extends WallpaperService {
             if (action == MotionEvent.ACTION_UP) {
                 tapPointer = -1;
                 renderer.touch(event.getX() / (double) width, event.getY() / (double) height);
+                renderer.spreadColour(event.getX() / (double) width, event.getY() / (double) height, themeGlide);
                 schedule();
             }
         }

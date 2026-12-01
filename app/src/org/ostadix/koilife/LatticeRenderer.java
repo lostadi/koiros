@@ -232,6 +232,28 @@ public final class LatticeRenderer implements Pond {
         pageCentered = PageDrift.centeredOffset(xOffset, xOffsetStep, xPixelOffset, surfaceWidth);
     }
     @Override public void touch(double u, double v) { if (ripplesEnabled) ripples.touch(u, v); }
+    /**
+     * A tap spreads colour as key presses do on the Koiros keyboard: a burst of
+     * life is seeded where the finger lifted, painted in whichever of the
+     * pond's (diverse) colours is farthest from the colour already there, and
+     * the Life world carries it outward, since colour spreads along living
+     * cells and the dots absorb it as it passes. A flash marks the tap at once.
+     */
+    @Override public void spreadColour(double u, double v, double[] hues) {
+        if (!ripplesEnabled || hues == null || hues.length < 3 || !finite(u) || !finite(v)) return;
+        double[] palette = KeyColours.diverse(new double[] {
+            finite(hues[0]) ? hues[0] : 0, finite(hues[1]) ? hues[1] : 120, finite(hues[2]) ? hues[2] : 240});
+        tint.sample(u, v, tintSample);
+        double here = tintSample[1] > .1 ? wrapDegrees(tintSample[0] + 214) : palette[0];
+        double hue = KeyColours.pressHue(palette, here);
+        world.seedDisc(u, v, TAP_LIFE_CELLS, .6);
+        tint.paint(u, v, TAP_LIFE_CELLS + 1.5, wrapDegrees(hue - 214), 1);
+        tint.paint(u, v, TAP_LIFE_CELLS * .6, wrapDegrees(hue - 214), 1);   // twice at the centre: it wins over what was there
+        queueFlash(u, v, hue, .9);
+        engagement = Math.max(engagement, .6);
+    }
+    /** A tap seeds life within this many world cells (the world is 54 across). */
+    private static final double TAP_LIFE_CELLS = 4;
     /** The home screen's shapes to collide with, or null; paged shapes moved by shiftPx. */
     @Override public void setHome(HomeLayout layout, double shiftPx) { homeLayout = layout; homeShift = shiftPx; }
     /** Dots pushed out of an app this frame. */
