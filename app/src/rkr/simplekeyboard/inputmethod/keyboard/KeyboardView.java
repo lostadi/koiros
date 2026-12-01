@@ -210,6 +210,7 @@ public class KeyboardView extends View {
     @Override
     protected void onDraw(final Canvas canvas) {
         super.onDraw(canvas);
+        koirosFlow(); // Koiros: keep the colours flowing whenever the keys are drawn
         if (canvas.isHardwareAccelerated()) {
             onDrawKeyboard(canvas);
             return;
@@ -488,10 +489,39 @@ public class KeyboardView extends View {
         @Override public void run() { invalidateAllKeys(); }
     };
 
+    // Koiros: while the keyboard is on screen, the letters' colours flow, a frame
+    // about every 33 ms (66 in Battery Saver). It stops when the keyboard is
+    // hidden and starts again when it is drawn.
+    private boolean mKoirosFlowing;
+    private final Runnable mKoirosFlow = new Runnable() {
+        @Override public void run() {
+            if (!isShown() || !org.ostadix.koilife.KoirosKeys.flows(getContext())) {
+                mKoirosFlowing = false;
+                return;
+            }
+            invalidateAllKeys();
+            postOnAnimationDelayed(this, org.ostadix.koilife.KoirosKeys.frameMillis(getContext()));
+        }
+    };
+
+    private void koirosFlow() {
+        if (mKoirosFlowing || !isAttachedToWindow() || !isShown()) return;
+        if (!org.ostadix.koilife.KoirosKeys.flows(getContext())) return;
+        mKoirosFlowing = true;
+        postOnAnimation(mKoirosFlow);
+    }
+
+    @Override
+    protected void onVisibilityChanged(final View changedView, final int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        koirosFlow();
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         org.ostadix.koilife.KoirosKeys.listen(mKoirosRedraw);
+        koirosFlow();
     }
 
     public Paint newLabelPaint(final Key key) {
@@ -541,6 +571,8 @@ public class KeyboardView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         org.ostadix.koilife.KoirosKeys.unlisten(mKoirosRedraw); // Koiros
+        removeCallbacks(mKoirosFlow);
+        mKoirosFlowing = false;
         freeOffscreenBuffer();
     }
 

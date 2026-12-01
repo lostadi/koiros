@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.2 — The keyboard's colours flow
+
+- **Letters change colour in real time.** While the Koiros keyboard is on screen, the lattice's three colours loop across the keys (main, second, third and back), once round every 12 seconds, with about 60% of the loop across the keyboard at once. It draws about 30 frames a second (15 in Battery Saver), only while the keyboard is showing; on the test phone that is 5 ms a frame and about 16% of one CPU core. With Android's animations turned off, the letters hold still.
+- **New colours glide in.** When the wallpaper's colours move, the keys ease toward them over a second or two instead of stepping.
+
 ## 3.7.1 — The keyboard opens, and the wallpaper comes back
 
 - **Fix: the Koiros keyboard crashed as it opened.** Simple Keyboard looked up its own package through the app's label resource, which Koiros does not have. It now asks one of its own layouts instead. Because the keyboard and the wallpaper are one app, the crash also took down the wallpaper, and Android then put its plain default in its place.

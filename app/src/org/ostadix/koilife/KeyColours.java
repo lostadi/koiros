@@ -25,6 +25,36 @@ final class KeyColours {
     }
 
     /**
+     * The hue at a point on one loop through the three colours (main, second,
+     * third, back to main), so the colours can flow across the keys without a
+     * seam. Any position wraps onto the loop.
+     */
+    static double loopHueAt(double[] hues, double position) {
+        double s = (position - Math.floor(position)) * 3;
+        int from = Math.min(2, (int) s);
+        double t = s - from;
+        return ThemeFollower.wrap(hues[from] + ThemeFollower.arc(hues[(from + 1) % 3] - hues[from]) * t);
+    }
+
+    /** How much of the loop the keyboard spans at once, left edge to right. */
+    static final double SPAN = .6;
+
+    /** A letter's colour as the colours flow: the loop shifted by the phase (0 to 1, once round). */
+    static int flowingLetterAt(double[] hues, double position, double phase) {
+        return letter(loopHueAt(hues, phase + position * SPAN));
+    }
+
+    /**
+     * Moves the shown hues toward the wallpaper's, the short way round, by the
+     * fraction of the remaining distance that has elapsed, so new colours glide
+     * in rather than jump.
+     */
+    static void ease(double[] shown, double[] target, double fraction) {
+        double f = Math.max(0, Math.min(1, fraction));
+        for (int k = 0; k < 3; k++) shown[k] = ThemeFollower.wrap(shown[k] + ThemeFollower.arc(target[k] - shown[k]) * f);
+    }
+
+    /**
      * The letter colour: the lattice's neon at this hue, lifted toward white for
      * the dark hues (blue, violet) so it reads on near-black.
      */

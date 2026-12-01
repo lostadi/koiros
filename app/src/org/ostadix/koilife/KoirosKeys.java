@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -15,8 +18,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * its three dominant hues straight to the keyboard: no permission, root or
  * restart. The last hues are kept in device storage (readable before the phone
  * is first unlocked, as the keyboard is), so the keyboard has the lattice's
- * colours even while the wallpaper is not drawing. The keyboard redraws when a
- * hue has moved a few degrees, not every frame.
+ * colours even while the wallpaper is not drawing.
+ *
+ * While the keyboard is on screen its letters flow: the three colours loop
+ * across the keys once every {@link #LOOP_MS}, about 30 times a second (15 in
+ * Battery Saver), and new colours from the wallpaper glide in over a couple of
+ * seconds. With Android's animations turned off the letters hold still and
+ * redraw only when a colour has moved a few degrees.
  */
 public final class KoirosKeys {
     private static final String STORE = "keyboard_colours";
@@ -25,7 +33,17 @@ public final class KoirosKeys {
     /** Keep the hues in storage once any has moved this far. */
     private static final double SAVE_DEGREES = 10;
 
+    /** Once round the loop of colours. */
+    static final long LOOP_MS = 12_000;
+    /** New colours glide in with this time constant. */
+    private static final double GLIDE_MS = 1_500;
+
     private static final double[] hues = {Double.NaN, Double.NaN, Double.NaN};
+    private static final double[] shown = {Double.NaN, Double.NaN, Double.NaN};
+    private static long shownAt;
+    private static long checkedAt = -1;
+    private static boolean flows = true;
+    private static long frameMs = 33;
     private static final double[] drawn = {Double.NaN, Double.NaN, Double.NaN};
     private static final double[] saved = {Double.NaN, Double.NaN, Double.NaN};
     private static final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -50,8 +68,42 @@ public final class KoirosKeys {
                     return null;
                 }
             }
-            return hues.clone();
+            long now = SystemClock.uptimeMillis();
+            if (Double.isNaN(shown[0])) System.arraycopy(hues, 0, shown, 0, 3);
+            else if (now > shownAt) KeyColours.ease(shown, hues, 1 - Math.exp(-(now - shownAt) / GLIDE_MS));
+            shownAt = now;
+            return shown.clone();
         }
+    }
+
+    /** Where the flow is now, 0 to 1, once round every {@link #LOOP_MS}. */
+    private static double phase() {
+        return flows ? (SystemClock.uptimeMillis() % LOOP_MS) / (double) LOOP_MS : 0;
+    }
+
+    /** Re-reads Battery Saver and the animation setting at most every five seconds. */
+    private static void check(Context context) {
+        long now = SystemClock.uptimeMillis();
+        if (checkedAt >= 0 && now - checkedAt < 5_000) return;
+        checkedAt = now;
+        try {
+            flows = Settings.Global.getFloat(context.getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0;
+            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            frameMs = power != null && power.isPowerSaveMode() ? 66 : 33;
+        } catch (RuntimeException ignored) { }
+    }
+
+    /** Whether the letters should flow now (Android's animations are on and colours are known). */
+    public static boolean flows(Context context) {
+        check(context);
+        return flows && current(context) != null;
+    }
+
+    /** Milliseconds between flowing frames: about 30 a second, 15 in Battery Saver. */
+    public static long frameMillis(Context context) {
+        check(context);
+        return frameMs;
     }
 
     /** From the wallpaper: the gliding dominant hues, every few seconds while it draws. */
@@ -84,13 +136,13 @@ public final class KoirosKeys {
     /** A letter's colour at a position across the keyboard (0 left, 1 right); fallback before any colours. */
     public static int letter(Context context, float position, int fallback) {
         double[] h = current(context);
-        return h == null ? fallback : KeyColours.letterAt(h, position);
+        return h == null ? fallback : KeyColours.flowingLetterAt(h, position, phase());
     }
 
     /** A hint letter's colour at a position across the keyboard. */
     public static int hint(Context context, float position, int fallback) {
         double[] h = current(context);
-        return h == null ? fallback : KeyColours.hintAt(h, position);
+        return h == null ? fallback : KeyColours.flowingLetterAt(h, position, phase()) & 0x00FFFFFF | 0xC0000000;
     }
 
     /** The keyboard's background colour. */

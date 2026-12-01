@@ -12,6 +12,8 @@ public final class KeyColoursTest {
         darkHuesAreLiftedToRead();
         backgroundIsNearBlack();
         redrawsOnlyWhenColoursMove();
+        flowLoopsWithoutASeam();
+        newColoursGlideIn();
         System.out.println("KeyColoursTest passed: " + checks + " checks");
     }
 
@@ -68,6 +70,35 @@ public final class KeyColoursTest {
         check(!KeyColours.moved(drawn, new double[] {102, 198, 303}, 4), "Small moves redrew the keys");
         check(KeyColours.moved(drawn, new double[] {100, 200, 305}, 4), "A moved colour did not redraw");
         check(KeyColours.moved(new double[] {358, 0, 0}, new double[] {4, 0, 0}, 4), "A move across red was missed");
+    }
+
+    private static void flowLoopsWithoutASeam() {
+        double[] h = {120, 200, 300};
+        near(KeyColours.loopHueAt(h, 0), 120, 1e-9, "Loop does not start at the main colour");
+        near(KeyColours.loopHueAt(h, 1.0 / 3), 200, 1e-9, "Loop does not pass the second colour");
+        near(KeyColours.loopHueAt(h, 2.0 / 3), 300, 1e-9, "Loop does not pass the third colour");
+        near(KeyColours.loopHueAt(h, 1 - 1e-12), 120, 1e-6, "Loop has a seam where it closes");
+        near(KeyColours.loopHueAt(h, 1.25), KeyColours.loopHueAt(h, .25), 1e-9, "Positions do not wrap onto the loop");
+        near(KeyColours.loopHueAt(h, -.25), KeyColours.loopHueAt(h, .75), 1e-9, "Negative positions do not wrap");
+        // Small steps in phase are small steps in colour everywhere: no jumps as it flows.
+        for (double p = 0; p < 2; p += .001) {
+            check(Math.abs(ThemeFollower.arc(KeyColours.loopHueAt(h, p + .001) - KeyColours.loopHueAt(h, p))) < 1,
+                "Flow jumps at " + p);
+        }
+        check(KeyColours.flowingLetterAt(h, 0, .25) == KeyColours.letter(KeyColours.loopHueAt(h, .25)),
+            "The phase does not shift the left edge");
+        check(KeyColours.flowingLetterAt(h, 1, 0) == KeyColours.letter(KeyColours.loopHueAt(h, KeyColours.SPAN)),
+            "The right edge is not one span along");
+    }
+
+    private static void newColoursGlideIn() {
+        double[] shown = {350, 100, 200};
+        KeyColours.ease(shown, new double[] {10, 100, 260}, .5);
+        near(shown[0], 0, 1e-9, "Did not glide the short way across red");
+        near(shown[1], 100, 1e-9, "A settled colour moved");
+        near(shown[2], 230, 1e-9, "Did not glide halfway");
+        KeyColours.ease(shown, new double[] {10, 100, 260}, 7);
+        near(shown[2], 260, 1e-9, "A full step did not arrive");
     }
 
     private static double luminance(int rgb) {
