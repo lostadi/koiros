@@ -22,7 +22,8 @@ final class Settings {
         return Math.max(MIN_SPEED_PERCENT, Math.min(MAX_SPEED_PERCENT,
             prefs.getInt(key, defaultPercent))) / 100.0;
     }
-    int count() { return Math.max(1, Math.min(9, prefs.getInt("count", 3))); }
+    /** Up to twelve lattices (4.1.1; nine before); the classic forms take at most nine. */
+    int count() { return Math.max(1, Math.min(lattice() ? 12 : 9, prefs.getInt("count", 3))); }
     boolean varyCount() { return prefs.getBoolean("vary_count", true); }
     boolean collisions() { return prefs.getBoolean("collisions", true); }
     /** New in 2.0, so existing installs receive it on. */
@@ -46,8 +47,8 @@ final class Settings {
     boolean tapColour() { return prefs.getBoolean("tap_colour", true); }
     /** New in 4.0: the lattice's Life world glows across the whole screen, behind the dots. Off unless chosen: the lattices alone. */
     boolean lifeGlow() { return prefs.getBoolean("life_glow", false); }
-    /** New in 4.1: the lattices leave a fading trace of their colours as they move. */
-    boolean afterburn() { return prefs.getBoolean("afterburn", true); }
+    /** New in 4.1: the lattices leave a fading trace of their colours as they move. Off unless chosen. */
+    boolean afterburn() { return prefs.getBoolean("afterburn", false); }
     boolean autoReseed() { return prefs.getBoolean("auto_reseed", true); }
     void newSeed() { prefs.edit().putLong("seed", new SecureRandom().nextLong()).apply(); }
     void configure(Pond renderer) {

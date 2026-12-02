@@ -31,7 +31,7 @@ public final class LatticeRenderer implements Pond {
     static final int DOTS_PER_BODY = 450;
     private static final int COLOR_BUCKETS = 48, GRID_X = 13, GRID_Y = 19, GRID_SIZE = GRID_X * GRID_Y;
     private static final int WORLD_COLUMNS = 54, WORLD_ROWS = 120, WORLD_CELLS = WORLD_COLUMNS * WORLD_ROWS;
-    private static final int LOCAL_RADIUS = 5, LINEAGES = 9;
+    private static final int LOCAL_RADIUS = 5, LINEAGES = 12;
     private static final int BACKGROUND = Color.rgb(3, 7, 14);
     private static final int MAX_FLASHES = 6, MAX_PENDING_FLASHES = 5;
     private static final double FLASH_SECONDS = 3.4, TINT_FADE_SECONDS = 26, TINT_ABSORB_SECONDS = 30;
@@ -247,7 +247,7 @@ public final class LatticeRenderer implements Pond {
     private static final double LIFE_DENSITY = .14;
     // Colour afterburn: the lattices leave their colours behind as they move, a
     // glowing trace on a coarse grid that fades over a couple of seconds.
-    private boolean afterburnOn = true;
+    private boolean afterburnOn;
     private static final int BURN_COLUMNS = 64, BURN_MAX = BURN_COLUMNS * 160;
     /** The trace fades with this time constant. */
     private static final double BURN_SECONDS = 2.2;

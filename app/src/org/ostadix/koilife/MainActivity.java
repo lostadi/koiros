@@ -199,7 +199,7 @@ public final class MainActivity extends Activity {
         vary.setChecked(settings.varyCount());
         SeekBar countSlider = new SeekBar(this);
         countSlider.setMin(1);
-        countSlider.setMax(9);
+        countSlider.setMax(settings.lattice() ? 12 : 9);
         countSlider.setProgress(settings.count());
         countSlider.setContentDescription(countLabel.getText());
         countSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

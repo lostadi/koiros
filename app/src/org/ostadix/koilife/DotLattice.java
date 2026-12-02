@@ -43,14 +43,14 @@ import java.util.Arrays;
  * size is known.
  */
 public final class DotLattice {
-    public static final int MAX_DOTS = 4200, MAX_BONDS = 6, MAX_EDGES = MAX_DOTS * MAX_BONDS / 2;
+    public static final int MAX_DOTS = 5600, MAX_BONDS = 6, MAX_EDGES = MAX_DOTS * MAX_BONDS / 2;
     /** Smallest connected group reported as a body. */
     public static final int MIN_BODY = 14;
     /** Both sides of a reported fusion or division hold at least this many dots. */
     public static final int EVENT_MIN = 36;
     public static final int MAX_BODIES = 64;
     public static final int EVENT_MERGED = 1, EVENT_DIVIDED = 2;
-    private static final int EVENT_CAPACITY = 16, IDS = 128, LINEAGES = 9;
+    private static final int EVENT_CAPACITY = 16, IDS = 128, LINEAGES = 12;
     private static final double BOND_SECONDS = .45, UNBOND_SECONDS = .35, FADE_SECONDS = 2.5;
     private static final double FIELD_CELL = .0625, WIDE_SIGMA = .30, NEAR_SIGMA = .06;
     private static final double COS_45 = Math.cos(Math.toRadians(45)), SIN_45 = Math.sin(Math.toRadians(45));
@@ -73,9 +73,13 @@ public final class DotLattice {
         {6, 6, 6, 4, 4, 4, 2, 2, 2, 2},
         {6, 6, 6, 6, 6, 3, 3, 3, 3, 3},
         {4, 4, 3, 3, 3, 2, 2, 2, 2, 2},
+        // 4.1.1: three more, so up to twelve lattices share the screen.
+        {6, 6, 5, 5, 4, 4, 3, 3, 2, 2},
+        {3, 3, 3, 3, 4, 4, 4, 4, 3, 3},
+        {6, 4, 6, 4, 6, 4, 3, 3, 2, 2},
     };
     /** Fixed visual depth per lineage, as in the classic forms; 1 is nearest. */
-    private static final double[] DEPTHS = {1.00, 0.46, 0.78, 0.58, 0.40, 0.88, 0.66, 0.94, 0.52};
+    private static final double[] DEPTHS = {1.00, 0.46, 0.78, 0.58, 0.40, 0.88, 0.66, 0.94, 0.52, 0.72, 0.84, 0.62};
     /** Exclusion between unbonded dots, in spacings, by valence: open lattices for few bonds. */
     private static final double[] EXCLUSION = {1.6, 1.6, 1.52, 1.38, 1.24, 1.12, 1.0};
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.1 — Back to the lattices alone
+
+- **Colour afterburn is off by default.** The wallpaper is the lattices alone again on a black background, as in 4.0.1, with the finer, fuller lattice kept. **Colour afterburn** in the app still turns it on.
+- **Up to twelve lattices.** Three new lineages (each with its own lattice recipe and depth) join the nine, so the screen can hold twelve bodies, about 5,400 dots (the cap is 5,600). The population slider goes to 12 in the lattice model; the classic forms stay at nine.
+- **The keyboard is part of the APK.** The Koiros keyboard (Simple Keyboard, with its colours from the lattice) is built into the same APK as the wallpaper; choose **Koiros keyboard** in Android's keyboard settings.
+
 ## 4.1 — Colour afterburn
 
 - **The lattices leave their colours behind.** As the bodies move, each dot leaves its own colour on a fine grid over the screen, which fades with a 2.2-second time constant and is drawn as soft glows behind the lattices: moving bodies trail their colours, and the space they pass through fills with light the lattices themselves made (no Game of Life drawn). On the test phone, with about 4,050 dots, it runs at a steady 60 fps, 5.1 ms a frame, every frame on the GPU. **Colour afterburn** in the app turns it off.
