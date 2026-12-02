@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0 — The whole screen alive: a finer lattice over glowing life
+
+- **Life across the whole screen.** The lattice's Game-of-Life world, which until now showed only through the dots passing over it, is drawn everywhere as faint, soft glows in the colour spreading through it. Cells fade in as they are born and out as they die, so gliders and blinkers move smoothly. When the world thins below 14% alive, small sparks of life are sown at random places in the pond's colours (its bodies' and the diverse palette's), so no part of the screen stays empty. It sits behind the dots and draws on the GPU in the same batch as their glows. **Life glows across the whole screen** in the app turns it off.
+- **Smaller dots, and more of them.** The lattice spacing and every dot are about a quarter smaller (spacing 0.019 of the screen's short side, was 0.025), and a body starts with 450 dots instead of 270 (the cap is 4,200, was 2,700): bodies are about as large as before but finer and fuller. With nine bodies the test phone draws about 4,070 dots at a steady 60 fps, 6.5 ms a frame (4.1 ms of it the simulation), every frame on the GPU. Dots, glows and bonds draw in batches small enough for 16-bit indices.
+- **Taps spread colour on their own switch.** The tap colour waves from 3.9 sat behind **Tap ripples**, so with ripples off they never ran. They now have their own switch, **Taps spread colour**, on by default.
+
 ## 3.9 — The whole theme in diverse colours; taps spread through the pond
 
 - **A diverse system theme.** Android's theme (quick settings, notifications, Settings, Material apps) and Termux now get the keyboard's diverse palette: the pond's main colour, with the second and third at least 90 degrees from the others on the colour circle, moved round when the lattice is all one family. Toggles, sliders, notification accents and the terminal's tints no longer share one hue. On the test phone the system's three accents went from two reds 12 degrees apart to green, blue and magenta 96 to 135 degrees apart. The theme still changes at most every 30 seconds: every change restyles each open app, so it cannot flow per frame as the keyboard does.
