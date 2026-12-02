@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.1 — Lattices only
+
+- **The Life glow is off by default.** The screen shows the lattices alone again, with no Game-of-Life cells drawn behind them and no sparks sown for them. The finer, fuller lattice from 4.0 stays. **Life glows across the whole screen** in the app still turns the glow on for anyone who wants it.
+
 ## 4.0 — The whole screen alive: a finer lattice over glowing life
 
 - **Life across the whole screen.** The lattice's Game-of-Life world, which until now showed only through the dots passing over it, is drawn everywhere as faint, soft glows in the colour spreading through it. Cells fade in as they are born and out as they die, so gliders and blinkers move smoothly. When the world thins below 14% alive, small sparks of life are sown at random places in the pond's colours (its bodies' and the diverse palette's), so no part of the screen stays empty. It sits behind the dots and draws on the GPU in the same batch as their glows. **Life glows across the whole screen** in the app turns it off.

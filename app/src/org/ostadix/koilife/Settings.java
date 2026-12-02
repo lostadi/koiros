@@ -44,8 +44,8 @@ final class Settings {
     boolean touchRipples() { return prefs.getBoolean("touch_ripples", true); }
     /** New in 3.9: a tap spreads colour through the lattice's life (separate from the water ripples). */
     boolean tapColour() { return prefs.getBoolean("tap_colour", true); }
-    /** New in 4.0: the lattice's Life world glows across the whole screen, behind the dots. */
-    boolean lifeGlow() { return prefs.getBoolean("life_glow", true); }
+    /** New in 4.0: the lattice's Life world glows across the whole screen, behind the dots. Off unless chosen: the lattices alone. */
+    boolean lifeGlow() { return prefs.getBoolean("life_glow", false); }
     boolean autoReseed() { return prefs.getBoolean("auto_reseed", true); }
     void newSeed() { prefs.edit().putLong("seed", new SecureRandom().nextLong()).apply(); }
     void configure(Pond renderer) {

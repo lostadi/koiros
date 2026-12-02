@@ -236,7 +236,7 @@ public final class LatticeRenderer implements Pond {
     @Override public void touch(double u, double v) { if (ripplesEnabled) ripples.touch(u, v); }
     // The Life world drawn across the whole screen: each living cell a faint glow in
     // the colour spreading through it, easing in and out so gliders move smoothly.
-    private boolean lifeVisible = true;
+    private boolean lifeVisible;
     private final boolean[] alive = new boolean[WORLD_CELLS];
     private final float[] cellGlow = new float[WORLD_CELLS];
     private final float[] cellVerts = new float[WORLD_CELLS * 8];
