@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.1 — Colour afterburn
+
+- **The lattices leave their colours behind.** As the bodies move, each dot leaves its own colour on a fine grid over the screen, which fades with a 2.2-second time constant and is drawn as soft glows behind the lattices: moving bodies trail their colours, and the space they pass through fills with light the lattices themselves made (no Game of Life drawn). On the test phone, with about 4,050 dots, it runs at a steady 60 fps, 5.1 ms a frame, every frame on the GPU. **Colour afterburn** in the app turns it off.
+
 ## 4.0.1 — Lattices only
 
 - **The Life glow is off by default.** The screen shows the lattices alone again, with no Game-of-Life cells drawn behind them and no sparks sown for them. The finer, fuller lattice from 4.0 stays. **Life glows across the whole screen** in the app still turns the glow on for anyone who wants it.
