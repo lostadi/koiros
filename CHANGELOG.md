@@ -1,9 +1,8 @@
 # Changelog
 
-## 4.2 — Lighter on battery and memory; smoke on the keyboard
+## 4.2 — Lighter on battery; smoke on the keyboard
 
 - **The phone's theme changes less often.** Every theme change restyles every open app and System UI, which costs the whole phone battery, not only Koiros. The theme now follows the lattice at most every five minutes (was 30 seconds), and only once a colour has moved 20 degrees (was 8). The keyboard is unchanged: it still takes the wallpaper's colours at once.
-- **The wallpaper uses about 30 MB less memory.** It draws into a buffer three quarters of the screen's size, which the display scales up: each of its five buffers drops from 14 MB to 8 MB on a 1280×2856 phone, and the GPU fills 44% fewer pixels. Only when the wallpaper window is the display's size; touches, page swipes and home icons stay in screen pixels.
 - **A resting home screen draws less often.** After a minute untouched the lattices draw at 15 frames a second (24 after eight seconds, 60 while touched, as before); they keep their speed, as motion follows elapsed time.
 - **Performance mode.** A new switch in the app: the wallpaper always draws at the display's full rate, never slowing when idle or in Battery Saver. Off by default.
 - **The keyboard draws half as often while only the colours drift** (15 frames a second; a 12-second loop moves about a degree a frame either way) and at the full 30 while a press's wave spreads; a press shows at once.

@@ -8,9 +8,6 @@ import android.app.KeyguardManager;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.graphics.Canvas;
-import android.graphics.Point;
-import android.view.Display;
-import android.view.WindowManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -55,15 +52,6 @@ public final class PondWallpaperService extends WallpaperService {
          * keep their speed, only drawn less often.
          */
         private static final long STILL_AFTER_NANOS = 60000000000L, STILL_INTERVAL = 66000000L;
-        /**
-         * The wallpaper draws into a buffer three quarters of the screen's size,
-         * which the display scales up: on a 1280x2856 phone each of its five
-         * buffers drops from 14 MB to 8 MB and the GPU fills 44% fewer pixels.
-         * Thin lines and dots on black lose nothing visible at phone density.
-         */
-        static final double SURFACE_SCALE = .75;
-        /** The window in screen pixels (touches, page offsets, home icons); the canvas may be smaller. */
-        private int screenW, screenH;
         private boolean still, performance;
         private PowerManager power;
         private boolean idle, powerSave;
@@ -132,59 +120,13 @@ public final class PondWallpaperService extends WallpaperService {
         }
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             super.onSurfaceChanged(holder, format, width, height);
-            if (scaleSurface(holder, width, height)) return;
             surfaceReady = width > 0 && height > 0;
             tapPointer = -1;
             requestDisplayRate(holder);
             schedule();
         }
-        /**
-         * Asks for the smaller buffer while the window fills the display; true
-         * when a resize is on its way (another onSurfaceChanged follows). Only
-         * when the window is the display's size, so phones whose wallpaper is
-         * wider than the screen keep drawing at full size, and touch maths stays
-         * in screen pixels either way.
-         */
-        private boolean scaleSurface(SurfaceHolder holder, int width, int height) {
-            Point real = realSize();
-            if (real == null || real.x <= 0 || real.y <= 0 || SURFACE_SCALE >= 1 || isPreview()) {
-                if (screenW == 0) { screenW = width; screenH = height; }
-                return false;
-            }
-            int wantW = (int) Math.round(real.x * SURFACE_SCALE), wantH = (int) Math.round(real.y * SURFACE_SCALE);
-            boolean full = width == real.x && height == real.y;
-            boolean scaled = width == wantW && height == wantH;
-            if (!full && !scaled) {
-                if (screenW == 0) { screenW = width; screenH = height; }
-                return false;
-            }
-            screenW = real.x; screenH = real.y;
-            if (scaled) return false;
-            holder.setFixedSize(wantW, wantH);
-            return true;
-        }
-        private Point realSize() {
-            try {
-                Display display = null;
-                if (Build.VERSION.SDK_INT >= 30) {
-                    Context shown = getDisplayContext();
-                    if (shown != null) display = shown.getDisplay();
-                }
-                if (display == null) {
-                    WindowManager windows = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-                    if (windows != null) display = windows.getDefaultDisplay();
-                }
-                if (display == null) return null;
-                Point p = new Point();
-                display.getRealSize(p);
-                return p;
-            } catch (RuntimeException e) {
-                return null;
-            }
-        }
-        /** Screen-pixel width for touches and offsets: the window, not the (smaller) canvas. */
-        private int touchWidth() { return screenW > 0 ? screenW : getSurfaceHolder().getSurfaceFrame().width(); }
-        private int touchHeight() { return screenH > 0 ? screenH : getSurfaceHolder().getSurfaceFrame().height(); }
+        private int touchWidth() { return getSurfaceHolder().getSurfaceFrame().width(); }
+        private int touchHeight() { return getSurfaceHolder().getSurfaceFrame().height(); }
         private void requestDisplayRate(SurfaceHolder holder) {
             // 0 = no preference: performance mode follows the display, 120 Hz included.
             float rate = settings != null && settings.performance() ? 0f : still ? 15f : powerSave || sleepy ? 20f : idle ? 24f : 60f;
