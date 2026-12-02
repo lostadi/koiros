@@ -28,7 +28,7 @@ import java.util.Arrays;
  */
 public final class LatticeRenderer implements Pond {
     /** Dots in each lineage's group when it first appears. */
-    static final int DOTS_PER_BODY = 270;
+    static final int DOTS_PER_BODY = 450;
     private static final int COLOR_BUCKETS = 48, GRID_X = 13, GRID_Y = 19, GRID_SIZE = GRID_X * GRID_Y;
     private static final int WORLD_COLUMNS = 54, WORLD_ROWS = 120, WORLD_CELLS = WORLD_COLUMNS * WORLD_ROWS;
     private static final int LOCAL_RADIUS = 5, LINEAGES = 9;
@@ -56,7 +56,9 @@ public final class LatticeRenderer implements Pond {
     private static final float DISC_FILL = .9f;
     /** Heat is drawn as this red, mixed in as strongly as a vertex is hot; the kinds' own reds are softer. */
     private static final int HEAT_COLOR = Color.rgb(255, 38, 22);
-    private static final short[] QUAD_INDICES = quadIndices(DotLattice.MAX_EDGES);
+    /** Quads per draw: four vertices each must stay addressable by a 16-bit index. */
+    private static final int QUADS_PER_DRAW = 8000;
+    private static final short[] QUAD_INDICES = quadIndices(QUADS_PER_DRAW);
     /** Each body is drawn as a domed disc tilted in 3D: dome height and largest tilt, in radians. */
     private static final double DOME = .55, TILT = .62;
 
@@ -232,6 +234,21 @@ public final class LatticeRenderer implements Pond {
         pageCentered = PageDrift.centeredOffset(xOffset, xOffsetStep, xPixelOffset, surfaceWidth);
     }
     @Override public void touch(double u, double v) { if (ripplesEnabled) ripples.touch(u, v); }
+    // The Life world drawn across the whole screen: each living cell a faint glow in
+    // the colour spreading through it, easing in and out so gliders move smoothly.
+    private boolean lifeVisible = true;
+    private final boolean[] alive = new boolean[WORLD_CELLS];
+    private final float[] cellGlow = new float[WORLD_CELLS];
+    private final float[] cellVerts = new float[WORLD_CELLS * 8];
+    private final float[] cellTexs = quadTexs(WORLD_CELLS, HALO);
+    private final int[] cellColors = new int[WORLD_CELLS * 4];
+    private final java.util.Random sparks = new java.util.Random();
+    /** Below this share of living cells, sparks of life are sown across the screen. */
+    private static final double LIFE_DENSITY = .14;
+    @Override public void setLifeVisible(boolean visible) {
+        lifeVisible = visible;
+        if (!visible) java.util.Arrays.fill(cellGlow, 0);
+    }
     /**
      * A tap spreads colour as key presses do on the Koiros keyboard: a burst of
      * life is seeded where the finger lifted, painted in whichever of the
@@ -240,7 +257,7 @@ public final class LatticeRenderer implements Pond {
      * cells and the dots absorb it as it passes. A flash marks the tap at once.
      */
     @Override public void spreadColour(double u, double v, double[] hues) {
-        if (!ripplesEnabled || hues == null || hues.length < 3 || !finite(u) || !finite(v)) return;
+        if (hues == null || hues.length < 3 || !finite(u) || !finite(v)) return;
         double[] palette = KeyColours.diverse(new double[] {
             finite(hues[0]) ? hues[0] : 0, finite(hues[1]) ? hues[1] : 120, finite(hues[2]) ? hues[2] : 240});
         tint.sample(u, v, tintSample);
@@ -452,7 +469,7 @@ public final class LatticeRenderer implements Pond {
         }
         double follow = -Math.expm1(-elapsed / .45);
         int drawnDots = 0, looseDots = 0;
-        float stroke = (float) Math.max(1.0, extent / 480 * 1.25);
+        float stroke = (float) Math.max(1.0, extent / 480 * .95);
         double maxBond = 2.6 * DotLattice.SPACING_HINT * extent;
         // Only what is in the frame is drawn: the pond goes on beyond it. Dots up to
         // a bond's length outside still count, so bonds run off the edge to real dots.
@@ -595,20 +612,21 @@ public final class LatticeRenderer implements Pond {
         geometryCostMs = (canvasStarted - geometryStarted) / 1e6;
 
         canvas.drawColor(BACKGROUND);
+        int lifeQuads = lifeGeometry(width, height, elapsed);
+        if (lifeQuads > 0) {
+            drawQuads(canvas, lifeQuads, cellVerts, cellTexs, cellColors, glowPaint);
+        }
         java.util.Arrays.fill(auraArea, 0);
         if (pointBudget >= AURA_BUDGET) drawAuras(canvas, width, height, extent);
         // Three draws in all: glows, bonds, dots, every vertex in its own dot's colour.
         if (glowQuads > 0) {
-            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, glowQuads * 8, glowVerts, 0, glowTexs, 0,
-                glowColors, 0, QUAD_INDICES, 0, glowQuads * 6, glowPaint);
+            drawQuads(canvas, glowQuads, glowVerts, glowTexs, glowColors, glowPaint);
         }
         if (lineQuads > 0) {
-            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, lineQuads * 8, lineVerts, 0, lineTexs, 0,
-                lineColors, 0, QUAD_INDICES, 0, lineQuads * 6, linePaint);
+            drawQuads(canvas, lineQuads, lineVerts, lineTexs, lineColors, linePaint);
         }
         if (drawnDots > 0) {
-            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, drawnDots * 8, dotVerts, 0, dotTexs, 0,
-                dotColors, 0, QUAD_INDICES, 0, drawnDots * 6, dotPaint);
+            drawQuads(canvas, drawnDots, dotVerts, dotTexs, dotColors, dotPaint);
         }
         drawFlashes(canvas, elapsed);
         canvasCostMs = (System.nanoTime() - canvasStarted) / 1e6;
@@ -724,6 +742,7 @@ public final class LatticeRenderer implements Pond {
             world.seedDisc(u, v, 1.3 + .9 * size, chance * (.6 + .4 * size));
             tint.paint(u, v, Math.max(2, radiusCells * .75), dots.bodyHue[slot], .22 * Math.min(1, generationSeconds * 2));
         }
+        if (lifeVisible) sowSparks();
         double absorb = -Math.expm1(-generationSeconds * motionSpeed / TINT_ABSORB_SECONDS);
         for (int i = 0; i < dots.count; i++) {
             tint.sample(.5 + dots.px[i] / unitsW, .5 + dots.py[i] / unitsH, tintSample);
@@ -902,6 +921,64 @@ public final class LatticeRenderer implements Pond {
         paletteReady = true;
     }
 
+    /**
+     * Keeps the whole screen alive: while the world is thinner than
+     * {@link #LIFE_DENSITY}, a few small sparks of life are sown at random
+     * places each generation, each painted in a pond colour (a body's, or one
+     * of the diverse palette's), so colour and life roam everywhere, not only
+     * around the bodies.
+     */
+    private void sowSparks() {
+        double density = world.getPopulation() / (double) WORLD_CELLS;
+        if (density >= LIFE_DENSITY) return;
+        int count = 1 + (int) Math.min(5, (LIFE_DENSITY - density) * 40);
+        double[] palette = null;
+        if (dots.bodyCount > 0) {
+            palette = KeyColours.diverse(new double[] {
+                dots.bodyHue[0], dots.bodyHue[Math.min(1, dots.bodyCount - 1)], dots.bodyHue[Math.min(2, dots.bodyCount - 1)]});
+        }
+        for (int k = 0; k < count; k++) {
+            double u = sparks.nextDouble(), v = sparks.nextDouble();
+            world.seedDisc(u, v, 2.2, .5);
+            double hue = palette == null ? sparks.nextDouble() * 360
+                : sparks.nextBoolean() && dots.bodyCount > 0 ? dots.bodyHue[sparks.nextInt(dots.bodyCount)] : palette[sparks.nextInt(3)];
+            tint.paint(u, v, 3, hue, .7);
+        }
+    }
+
+    /**
+     * The Life world as soft glows across the screen, behind the dots: each
+     * living cell glows in the colour spreading through it, fading in when it
+     * is born and out when it dies, so the patterns move smoothly. Returns the
+     * number of quads to draw.
+     */
+    private int lifeGeometry(int width, int height, double elapsed) {
+        if (!lifeVisible || pointBudget < GLOW_BUDGET) return 0;
+        world.copyCells(alive);
+        float ease = (float) (elapsed > 0 ? -Math.expm1(-elapsed / .35) : 0);
+        float cellW = width / (float) WORLD_COLUMNS, cellH = height / (float) WORLD_ROWS;
+        float g = 1.25f * Math.max(cellW, cellH);
+        int quads = 0;
+        for (int y = 0, i = 0; y < WORLD_ROWS; y++) {
+            for (int x = 0; x < WORLD_COLUMNS; x++, i++) {
+                float glow = cellGlow[i] += ((alive[i] ? 1f : 0f) - cellGlow[i]) * ease;
+                if (glow < .03f) continue;
+                double strength = Math.min(1, tint.strength(i) * 1.6);
+                int color = kindColor(214 + tint.hue(i));
+                int alpha = (int) (255 * glow * (.07 + .23 * strength));
+                if (alpha < 3) continue;
+                float cx = (x + .5f) * cellW, cy = (y + .5f) * cellH;
+                int w = quads * 8;
+                cellVerts[w] = cx - g; cellVerts[w + 1] = cy - g; cellVerts[w + 2] = cx + g; cellVerts[w + 3] = cy - g;
+                cellVerts[w + 4] = cx + g; cellVerts[w + 5] = cy + g; cellVerts[w + 6] = cx - g; cellVerts[w + 7] = cy + g;
+                int c = withAlpha(color, alpha), m = quads * 4;
+                cellColors[m] = c; cellColors[m + 1] = c; cellColors[m + 2] = c; cellColors[m + 3] = c;
+                quads++;
+            }
+        }
+        return quads;
+    }
+
     /** Full saturation, so colours pop, except near pure red, which is kept for heat. */
     private static double kindSaturation(double hue) {
         double nearRed = Math.max(0, Math.cos(Math.toRadians(hue)));
@@ -925,6 +1002,18 @@ public final class LatticeRenderer implements Pond {
     }
 
     /** Two triangles per quad: corners 0-1-2 and 0-2-3. */
+    /**
+     * Draws quads (four vertices each, in their own colours) in batches small
+     * enough for 16-bit indices; offsets into the arrays start each batch.
+     */
+    private static void drawQuads(Canvas canvas, int quads, float[] verts, float[] texs, int[] colors, Paint paint) {
+        for (int start = 0; start < quads; start += QUADS_PER_DRAW) {
+            int n = Math.min(QUADS_PER_DRAW, quads - start);
+            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, n * 8, verts, start * 8, texs, start * 8,
+                colors, start * 4, QUAD_INDICES, 0, n * 6, paint);
+        }
+    }
+
     private static short[] quadIndices(int quads) {
         short[] indices = new short[quads * 6];
         for (int q = 0; q < quads; q++) {

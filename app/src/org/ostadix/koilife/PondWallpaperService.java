@@ -315,7 +315,8 @@ public final class PondWallpaperService extends WallpaperService {
                 return;
             }
             if (settings.companion()) companionTouch(event, width, height);
-            if (!settings.touchRipples()) {
+            boolean ripples = settings.touchRipples(), colour = settings.tapColour();
+            if (!ripples && !colour) {
                 tapPointer = -1;
                 return;
             }
@@ -345,8 +346,8 @@ public final class PondWallpaperService extends WallpaperService {
             }
             if (action == MotionEvent.ACTION_UP) {
                 tapPointer = -1;
-                renderer.touch(event.getX() / (double) width, event.getY() / (double) height);
-                renderer.spreadColour(event.getX() / (double) width, event.getY() / (double) height, themeGlide);
+                if (ripples) renderer.touch(event.getX() / (double) width, event.getY() / (double) height);
+                if (colour) renderer.spreadColour(event.getX() / (double) width, event.getY() / (double) height, themeGlide);
                 schedule();
             }
         }

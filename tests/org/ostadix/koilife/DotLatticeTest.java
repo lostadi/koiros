@@ -11,7 +11,7 @@ import java.util.HashSet;
 public final class DotLatticeTest {
     private static int checks;
     private static final double W = 1.0, H = 2856.0 / 1280.0, DT = .025;
-    private static final int PER_BODY = 270;
+    private static final int PER_BODY = 450;   // LatticeRenderer.DOTS_PER_BODY
 
     public static void main(String[] args) {
         bookkeepingStaysExact();

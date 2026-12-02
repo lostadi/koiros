@@ -22,6 +22,8 @@ interface Pond {
      * model has a life world, the colour spreads through it from the tap.
      */
     default void spreadColour(double u, double v, double[] hues) { }
+    /** Whether the model's life world is drawn across the whole screen, where it has one. */
+    default void setLifeVisible(boolean visible) { }
     /** The home screen's apps as solid shapes, or null. Forms that do not collide ignore it. */
     default void setHome(HomeLayout layout, double shiftPx) { }
     /** Adds the colours now drawn to the follower: on-screen hues and how much of each shows. */

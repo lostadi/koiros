@@ -94,6 +94,16 @@ public final class MainActivity extends Activity {
             field.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("field", checked).apply());
             controls.addView(field, new LinearLayout.LayoutParams(-1, dp(43)));
         }
+        if (settings.lattice()) {
+            Switch life = new Switch(this); life.setText("Life glows across the whole screen"); life.setTextColor(TEXT);
+            life.setChecked(settings.lifeGlow());
+            life.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("life_glow", checked).apply());
+            controls.addView(life, new LinearLayout.LayoutParams(-1, dp(43)));
+            Switch colour = new Switch(this); colour.setText("Taps spread colour"); colour.setTextColor(TEXT);
+            colour.setChecked(settings.tapColour());
+            colour.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("tap_colour", checked).apply());
+            controls.addView(colour, new LinearLayout.LayoutParams(-1, dp(43)));
+        }
         Switch ripples = new Switch(this); ripples.setText("Tap ripples"); ripples.setTextColor(TEXT);
         ripples.setChecked(settings.touchRipples());
         ripples.setOnCheckedChangeListener((button, checked) ->

@@ -43,7 +43,7 @@ import java.util.Arrays;
  * size is known.
  */
 public final class DotLattice {
-    public static final int MAX_DOTS = 2700, MAX_BONDS = 6, MAX_EDGES = MAX_DOTS * MAX_BONDS / 2;
+    public static final int MAX_DOTS = 4200, MAX_BONDS = 6, MAX_EDGES = MAX_DOTS * MAX_BONDS / 2;
     /** Smallest connected group reported as a body. */
     public static final int MIN_BODY = 14;
     /** Both sides of a reported fusion or division hold at least this many dots. */
@@ -81,7 +81,8 @@ public final class DotLattice {
 
     // ---- Governing constants. Lengths in screen-short-side units, times in pond seconds. ----
     /** The lattice spacing in screen-short-side units, for drawing bounds. */
-    static final double SPACING_HINT = .025;
+    /** Smaller in 4.0 (was .025), with more dots to a body, so the lattice is finer and fuller. */
+    static final double SPACING_HINT = .019;
     double spacing = SPACING_HINT;
     double coreFraction = .72, breakFraction = 1.85;
     double bondStiffness = 36, bondDamping = 2.5, coreStiffness = 90, exclusionStiffness = 18;
