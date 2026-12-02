@@ -45,6 +45,8 @@ final class Settings {
     boolean touchRipples() { return prefs.getBoolean("touch_ripples", true); }
     /** New in 3.9: a tap spreads colour through the lattice's life (separate from the water ripples). */
     boolean tapColour() { return prefs.getBoolean("tap_colour", true); }
+    /** Performance mode: the wallpaper always draws at the display's full rate, never slowing when idle or in Battery Saver. */
+    boolean performance() { return prefs.getBoolean("performance", false); }
     /** New in 4.0: the lattice's Life world glows across the whole screen, behind the dots. Off unless chosen: the lattices alone. */
     boolean lifeGlow() { return prefs.getBoolean("life_glow", false); }
     /** New in 4.1: the lattices leave a fading trace of their colours as they move. Off unless chosen. */

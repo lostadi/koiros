@@ -108,6 +108,10 @@ public final class MainActivity extends Activity {
             colour.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("tap_colour", checked).apply());
             controls.addView(colour, new LinearLayout.LayoutParams(-1, dp(43)));
         }
+        Switch performance = new Switch(this); performance.setText("Performance mode (always full frame rate; uses more battery)"); performance.setTextColor(TEXT);
+        performance.setChecked(settings.performance());
+        performance.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("performance", checked).apply());
+        controls.addView(performance, new LinearLayout.LayoutParams(-1, dp(56)));
         Switch ripples = new Switch(this); ripples.setText("Tap ripples"); ripples.setTextColor(TEXT);
         ripples.setChecked(settings.touchRipples());
         ripples.setOnCheckedChangeListener((button, checked) ->

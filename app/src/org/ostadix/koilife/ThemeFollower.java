@@ -19,10 +19,12 @@ package org.ostadix.koilife;
  */
 final class ThemeFollower {
     static final int BUCKETS = 36;
-    static final double SEPARATION = 50, MIN_STEP = 8, MAX_STEP = 40, GLIDE_SECONDS = 20;
-    // Every change restyles every open app, the costliest part for the battery:
-    // at most one each half minute, and only while the wallpaper is showing.
-    static final long MIN_INTERVAL_MS = 30000;
+    static final double SEPARATION = 50, MIN_STEP = 20, MAX_STEP = 40, GLIDE_SECONDS = 20;
+    // Every change restyles every open app and System UI, the costliest part
+    // for the battery: at most one each five minutes, only once a colour has
+    // really moved, and only while the wallpaper is showing. The keyboard does
+    // not wait for this; it takes the wallpaper's colours at once.
+    static final long MIN_INTERVAL_MS = 300000;
     private static final double SPREAD = 25;
 
     private final double[] weight = new double[BUCKETS], sin = new double[BUCKETS], cos = new double[BUCKETS];

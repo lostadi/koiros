@@ -507,7 +507,7 @@ public class KeyboardView extends View {
             mKoirosLifeAt = now;
             koirosChoosePath();
             if (!mKoirosGpu) invalidateAllKeys();
-            postOnAnimationDelayed(this, org.ostadix.koilife.KoirosKeys.frameMillis(getContext()));
+            postOnAnimationDelayed(this, org.ostadix.koilife.KoirosKeys.frameMillis(getContext(), mKoirosLife));
         }
     };
 
@@ -594,6 +594,11 @@ public class KeyboardView extends View {
         if (cell == null || !org.ostadix.koilife.KoirosKeys.flows(getContext())) return;
         org.ostadix.koilife.KoirosKeys.press(mKoirosLife, cell,
                 org.ostadix.koilife.KoirosKeys.pressHue(getContext(), keyPosition(key)));
+        // A press shows at once, even while the drift is drawing at half rate.
+        if (mKoirosFlowing) {
+            removeCallbacks(mKoirosFlow);
+            postOnAnimation(mKoirosFlow);
+        }
         koirosFlow();
     }
 

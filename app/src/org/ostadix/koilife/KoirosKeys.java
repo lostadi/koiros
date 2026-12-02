@@ -112,6 +112,17 @@ public final class KoirosKeys {
         return frameMs;
     }
 
+    /**
+     * Milliseconds to the next frame for a keyboard whose life world is given:
+     * the full rate while a press's wave is spreading, and half of it while the
+     * colours only drift (a twelve-second loop moves about a degree a frame
+     * either way, so the eye cannot tell; the keyboard draws half as often).
+     */
+    public static long frameMillis(Context context, Object life) {
+        long ms = frameMillis(context);
+        return busy(life) ? ms : 2 * ms;
+    }
+
     /** From the wallpaper: the gliding dominant hues, every few seconds while it draws. */
     static void publish(Context context, double[] now) {
         if (Double.isNaN(now[0])) return;
