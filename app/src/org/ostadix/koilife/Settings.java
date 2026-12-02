@@ -46,6 +46,8 @@ final class Settings {
     boolean tapColour() { return prefs.getBoolean("tap_colour", true); }
     /** New in 4.0: the lattice's Life world glows across the whole screen, behind the dots. Off unless chosen: the lattices alone. */
     boolean lifeGlow() { return prefs.getBoolean("life_glow", false); }
+    /** New in 4.1: the lattices leave a fading trace of their colours as they move. */
+    boolean afterburn() { return prefs.getBoolean("afterburn", true); }
     boolean autoReseed() { return prefs.getBoolean("auto_reseed", true); }
     void newSeed() { prefs.edit().putLong("seed", new SecureRandom().nextLong()).apply(); }
     void configure(Pond renderer) {
@@ -54,5 +56,6 @@ final class Settings {
         renderer.configurePopulation(count(), varyCount(), collisions(), merging());
         renderer.setTouchRipplesEnabled(touchRipples());
         renderer.setLifeVisible(lifeGlow());
+        renderer.setAfterburn(afterburn());
     }
 }

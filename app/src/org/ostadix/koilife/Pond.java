@@ -24,6 +24,8 @@ interface Pond {
     default void spreadColour(double u, double v, double[] hues) { }
     /** Whether the model's life world is drawn across the whole screen, where it has one. */
     default void setLifeVisible(boolean visible) { }
+    /** Whether moving forms leave a fading trace of their colours, where the model can. */
+    default void setAfterburn(boolean on) { }
     /** The home screen's apps as solid shapes, or null. Forms that do not collide ignore it. */
     default void setHome(HomeLayout layout, double shiftPx) { }
     /** Adds the colours now drawn to the follower: on-screen hues and how much of each shows. */

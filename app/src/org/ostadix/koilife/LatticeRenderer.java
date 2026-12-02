@@ -245,6 +245,72 @@ public final class LatticeRenderer implements Pond {
     private final java.util.Random sparks = new java.util.Random();
     /** Below this share of living cells, sparks of life are sown across the screen. */
     private static final double LIFE_DENSITY = .14;
+    // Colour afterburn: the lattices leave their colours behind as they move, a
+    // glowing trace on a coarse grid that fades over a couple of seconds.
+    private boolean afterburnOn = true;
+    private static final int BURN_COLUMNS = 64, BURN_MAX = BURN_COLUMNS * 160;
+    /** The trace fades with this time constant. */
+    private static final double BURN_SECONDS = 2.2;
+    private final float[] burnR = new float[BURN_MAX], burnG = new float[BURN_MAX], burnB = new float[BURN_MAX];
+    private final float[] burnVerts = new float[BURN_MAX * 8];
+    private final float[] burnTexs = quadTexs(BURN_MAX, HALO);
+    private final int[] burnColors = new int[BURN_MAX * 4];
+    private int burnRows;
+    @Override public void setAfterburn(boolean on) {
+        afterburnOn = on;
+        if (!on) { java.util.Arrays.fill(burnR, 0); java.util.Arrays.fill(burnG, 0); java.util.Arrays.fill(burnB, 0); }
+    }
+
+    /**
+     * Each drawn dot leaves its own colour in the grid cell it is over; every
+     * cell fades with {@link #BURN_SECONDS}. Lit cells are drawn as soft glows
+     * behind the lattices, so moving bodies trail their colours and the screen
+     * fills with light the lattices made. Returns the number of quads.
+     */
+    private int afterburn(int width, int height, double elapsed, int n) {
+        if (!afterburnOn || pointBudget < GLOW_BUDGET || width <= 0) return 0;
+        int rows = Math.min(BURN_MAX / BURN_COLUMNS, Math.max(1, Math.round(BURN_COLUMNS * height / (float) width)));
+        if (rows != burnRows) {
+            burnRows = rows;
+            java.util.Arrays.fill(burnR, 0); java.util.Arrays.fill(burnG, 0); java.util.Arrays.fill(burnB, 0);
+        }
+        float cellW = width / (float) BURN_COLUMNS, cellH = height / (float) rows;
+        float fade = (float) Math.exp(-Math.max(0, elapsed) / BURN_SECONDS);
+        int cells = BURN_COLUMNS * rows;
+        for (int i = 0; i < cells; i++) { burnR[i] *= fade; burnG[i] *= fade; burnB[i] *= fade; }
+        // A dot adds this much of its colour a second: a few dots passing light a cell.
+        float add = (float) (Math.min(.1, elapsed) * 1.4);
+        for (int i = 0; i < n; i++) {
+            if (!visibleDot[i]) continue;
+            int cx = (int) (screenX[i] / cellW), cy = (int) (screenY[i] / cellH);
+            if (cx < 0 || cy < 0 || cx >= BURN_COLUMNS || cy >= rows) continue;
+            int k = cy * BURN_COLUMNS + cx, c = dotColor[i];
+            float a = add * dotLight[i];
+            burnR[k] = Math.min(1f, burnR[k] + a * Color.red(c) / 255f);
+            burnG[k] = Math.min(1f, burnG[k] + a * Color.green(c) / 255f);
+            burnB[k] = Math.min(1f, burnB[k] + a * Color.blue(c) / 255f);
+        }
+        float g = 1.4f * Math.max(cellW, cellH);
+        int quads = 0;
+        for (int y = 0, k = 0; y < rows; y++) {
+            for (int x = 0; x < BURN_COLUMNS; x++, k++) {
+                float peak = Math.max(burnR[k], Math.max(burnG[k], burnB[k]));
+                if (peak < .02f) continue;
+                int alpha = (int) (255 * Math.min(1f, peak) * .42f);
+                if (alpha < 3) continue;
+                int color = Color.argb(alpha, (int) (255 * burnR[k] / peak), (int) (255 * burnG[k] / peak), (int) (255 * burnB[k] / peak));
+                float cx = (x + .5f) * cellW, cy = (y + .5f) * cellH;
+                int w = quads * 8;
+                burnVerts[w] = cx - g; burnVerts[w + 1] = cy - g; burnVerts[w + 2] = cx + g; burnVerts[w + 3] = cy - g;
+                burnVerts[w + 4] = cx + g; burnVerts[w + 5] = cy + g; burnVerts[w + 6] = cx - g; burnVerts[w + 7] = cy + g;
+                int m = quads * 4;
+                burnColors[m] = color; burnColors[m + 1] = color; burnColors[m + 2] = color; burnColors[m + 3] = color;
+                quads++;
+            }
+        }
+        return quads;
+    }
+
     @Override public void setLifeVisible(boolean visible) {
         lifeVisible = visible;
         if (!visible) java.util.Arrays.fill(cellGlow, 0);
@@ -606,6 +672,7 @@ public final class LatticeRenderer implements Pond {
             }
         }
         lastPointCount = drawnDots; lastLinkCount = links;
+        int burnQuads = afterburn(width, height, elapsed, n);
         pollEvents(width, height, extent);
         releasePendingFlashes(width, height, extent);
         long canvasStarted = System.nanoTime();
@@ -616,6 +683,7 @@ public final class LatticeRenderer implements Pond {
         if (lifeQuads > 0) {
             drawQuads(canvas, lifeQuads, cellVerts, cellTexs, cellColors, glowPaint);
         }
+        if (burnQuads > 0) drawQuads(canvas, burnQuads, burnVerts, burnTexs, burnColors, glowPaint);
         java.util.Arrays.fill(auraArea, 0);
         if (pointBudget >= AURA_BUDGET) drawAuras(canvas, width, height, extent);
         // Three draws in all: glows, bonds, dots, every vertex in its own dot's colour.

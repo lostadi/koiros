@@ -95,6 +95,10 @@ public final class MainActivity extends Activity {
             controls.addView(field, new LinearLayout.LayoutParams(-1, dp(43)));
         }
         if (settings.lattice()) {
+            Switch burn = new Switch(this); burn.setText("Colour afterburn"); burn.setTextColor(TEXT);
+            burn.setChecked(settings.afterburn());
+            burn.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("afterburn", checked).apply());
+            controls.addView(burn, new LinearLayout.LayoutParams(-1, dp(43)));
             Switch life = new Switch(this); life.setText("Life glows across the whole screen"); life.setTextColor(TEXT);
             life.setChecked(settings.lifeGlow());
             life.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("life_glow", checked).apply());
