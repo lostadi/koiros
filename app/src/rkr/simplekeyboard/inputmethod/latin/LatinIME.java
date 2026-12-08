@@ -87,7 +87,13 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     final Settings mSettings;
     private Locale mLocale;
-    final InputLogic mInputLogic = new InputLogic(this /* LatinIME */);
+    public final InputLogic mInputLogic = new InputLogic(this /* LatinIME */);
+    public final SpellCorrector mSpellCorrector = new SpellCorrector(this);
+    // Koiros: the suggestion bar above the keys, and what it last showed.
+    private SuggestionStripView mStrip;
+    private String mStripWord = "";
+    private String mStripCorrection;
+    private String[] mStripChecker;
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
     private View mInputView;
@@ -264,6 +270,24 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         // {@link #resetDictionaryFacilitatorIfNecessary()}.
         loadSettings();
 
+        // Koiros: the English word list for the suggestion bar, read off the main thread.
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(
+                        getAssets().open("words_en.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
+                    final org.ostadix.koilife.WordSuggest words = org.ostadix.koilife.WordSuggest.read(in);
+                    mHandler.post(new Runnable() {
+                        @Override public void run() {
+                            mSpellCorrector.setWords(words);
+                            updateSuggestions();
+                        }
+                    });
+                } catch (java.io.IOException | RuntimeException e) {
+                    Log.w(TAG, "No word list: " + e);
+                }
+            }
+        }, "koiros-words").start();
+
         // Register to receive ringer mode change.
         final IntentFilter filter = new IntentFilter();
         filter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
@@ -281,6 +305,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onDestroy() {
+        mSpellCorrector.close();
         mSettings.onDestroy();
         unregisterReceiver(mRingerModeChangeReceiver);
         super.onDestroy();
@@ -327,6 +352,14 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     public void setInputView(final View view) {
         super.setInputView(view);
         mInputView = view;
+        mStrip = view.findViewById(org.ostadix.koilife.R.id.suggestion_strip);
+        if (mStrip != null) {
+            mStrip.setListener(new SuggestionStripView.Listener() {
+                @Override public void onPick(final String word, final boolean asTyped) {
+                    pickSuggestion(word, asTyped);
+                }
+            });
+        }
         updateSoftInputWindowLayoutParameters();
         view.requestApplyInsets();
     }
@@ -362,6 +395,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     public void onCurrentSubtypeChanged() {
         mInputLogic.onSubtypeChanged();
         loadKeyboard();
+        mSpellCorrector.start(mSettings.getCurrent(), getCurrentLayoutLocale());
     }
 
     void onStartInputInternal(final EditorInfo editorInfo, final boolean restarting) {
@@ -459,6 +493,9 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
                     getCurrentRecapitalizeState());
         }
 
+        mSpellCorrector.start(mSettings.getCurrent(), getCurrentLayoutLocale());
+        updateSuggestions();
+
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
     }
 
@@ -489,6 +526,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        mSpellCorrector.forget();
     }
 
     protected void deallocateMemory() {
@@ -511,6 +549,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         mInputLogic.onUpdateSelection(newSelStart, newSelEnd);
         if (isInputViewShown()) {
             mInputLogic.reloadTextCache();
+            updateSuggestions();
 
             mKeyboardSwitcher.requestUpdatingShiftState(getCurrentAutoCapsState(),
                     getCurrentRecapitalizeState());
@@ -527,6 +566,86 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             mOptionsDialog = null;
         }
         super.hideWindow();
+    }
+
+    // Koiros: the suggestion bar.
+
+    /** Refreshes the bar for the word now before the cursor. */
+    void updateSuggestions() {
+        if (mStrip == null) return;
+        final SettingsValues settings = mSettings.getCurrent();
+        final boolean show = settings.mShowSuggestions && mSpellCorrector.isActive();
+        final int visibility = show ? View.VISIBLE : View.GONE;
+        if (mStrip.getVisibility() != visibility) mStrip.setVisibility(visibility);
+        if (!show) return;
+        final String word = mInputLogic.mConnection.hasSelection() ? "" : currentWord();
+        if (!word.equals(mStripWord)) {
+            mStripWord = word;
+            mStripCorrection = null;
+            mStripChecker = null;
+            final org.ostadix.koilife.WordSuggest words = mSpellCorrector.words();
+            if (word.length() >= 2 && (words == null || !words.known(word))) mSpellCorrector.lookUp(word);
+        }
+        showStrip();
+    }
+
+    private void showStrip() {
+        final org.ostadix.koilife.WordSuggest words = mSpellCorrector.words();
+        if (words == null) {
+            // Before the list has loaded (or for other languages): the checker's words alone.
+            final String[] slots = new String[3];
+            if (!mStripWord.isEmpty()) slots[0] = mStripWord;
+            if (mStripCorrection != null) slots[1] = mStripCorrection;
+            if (mStripChecker != null) {
+                for (final String s : mStripChecker) {
+                    if (s == null || s.equals(slots[0]) || s.equals(slots[1])) continue;
+                    if (slots[1] == null) slots[1] = s; else if (slots[2] == null) slots[2] = s;
+                }
+            }
+            mStrip.show(org.ostadix.koilife.WordSuggest.barOf(slots, mStripWord.isEmpty() ? -1 : 0,
+                    mStripCorrection != null));
+            return;
+        }
+        mStrip.show(words.bar(mStripWord, mStripCorrection, mStripChecker));
+    }
+
+    /** The spell checker answered about the word being typed. */
+    void onCheckerSuggestions(final String word, final String correction, final String[] suggestions) {
+        if (mStrip == null || !word.equals(mStripWord)) return;
+        mStripCorrection = mSettings.getCurrent().mSpellCorrect ? correction : null;
+        mStripChecker = suggestions;
+        showStrip();
+    }
+
+    /** The letters (and apostrophes) just before the cursor, back to the start of the word. */
+    private String currentWord() {
+        final CharSequence before = mInputLogic.mConnection.getCachedTextBeforeCursor();
+        if (before == null) return "";
+        int start = before.length();
+        while (start > 0) {
+            final int c = Character.codePointBefore(before, start);
+            if (Character.isLetter(c) || c == '\'' || c == '’') start -= Character.charCount(c);
+            else break;
+        }
+        while (start < before.length() && (before.charAt(start) == '\'' || before.charAt(start) == '’')) start++;
+        if (start > 0) {
+            final int prev = Character.codePointBefore(before, start);
+            if (Character.isLetterOrDigit(prev) || "@#/_\\.:-".indexOf(prev) >= 0) return "";
+        }
+        final String word = before.subSequence(start, before.length()).toString();
+        return word.length() > org.ostadix.koilife.SpellFix.MAX_WORD ? "" : word;
+    }
+
+    /** A word was tapped in the bar: it replaces the word being typed, followed by a space. */
+    private void pickSuggestion(final String word, final boolean asTyped) {
+        final String typed = mStripWord;
+        if (asTyped) mSpellCorrector.keepWord(typed);
+        mSpellCorrector.onOtherInput();
+        if (typed.isEmpty() || !mInputLogic.mConnection.replaceTextBeforeCursor(typed, word + " ")) {
+            mInputLogic.mConnection.commitText(word + " ", 1);
+        }
+        mKeyboardSwitcher.requestUpdatingShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        updateSuggestions();
     }
 
     @Override
@@ -548,7 +667,8 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             outInsets.visibleTopInsets = inputHeight;
             return;
         }
-        final int visibleTopY = inputHeight - visibleKeyboardView.getHeight();
+        final int stripHeight = mStrip != null && mStrip.getVisibility() == View.VISIBLE ? mStrip.getHeight() : 0;
+        final int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
         // Need to set expanded touchable region only if a keyboard view is being shown.
         if (visibleKeyboardView.isShown()) {
             final int touchLeft = 0;
@@ -740,6 +860,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        updateSuggestions();
     }
 
     // A helper method to split the code point and the key code. Ultimately, they should not be
@@ -767,6 +888,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
                 mInputLogic.onTextInput(mSettings.getCurrent(), event);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        updateSuggestions();
     }
 
     // Called from PointerTracker through the KeyboardActionListener interface

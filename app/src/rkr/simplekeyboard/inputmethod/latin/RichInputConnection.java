@@ -326,6 +326,35 @@ public final class RichInputConnection {
         }
     }
 
+    /** The text before the cursor as this keyboard last knew it (no call to the editor). */
+    public CharSequence getCachedTextBeforeCursor() {
+        return mTextBeforeCursor;
+    }
+
+    /** Up to {@code n} characters before the cursor, read from the editor itself. */
+    public CharSequence getTextBeforeCursor(final int n) {
+        mIC = mLatinIME.getCurrentInputConnection();
+        if (!isConnected()) return null;
+        return mIC.getTextBeforeCursor(n, 0);
+    }
+
+    /**
+     * Replaces {@code expected} with {@code replacement} if it is exactly the
+     * text before the cursor and nothing is selected.
+     *
+     * @return whether the text was replaced
+     */
+    public boolean replaceTextBeforeCursor(final String expected, final String replacement) {
+        if (hasSelection()) return false;
+        final CharSequence actual = getTextBeforeCursor(expected.length());
+        if (actual == null || !expected.contentEquals(actual)) return false;
+        beginBatchEdit();
+        deleteTextBeforeCursor(expected.length());
+        commitText(replacement, 1);
+        endBatchEdit();
+        return true;
+    }
+
     public void deleteTextBeforeCursor(final int numChars) {
         String textBeforeCursor = mTextBeforeCursor;
         if (!textBeforeCursor.isEmpty() && textBeforeCursor.length() >= numChars) {

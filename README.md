@@ -32,7 +32,7 @@ moment—a name for forms unfolding in their own time.
 
 ## Install and make it yours
 
-1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.2.apk** from Assets, or take [`apk/Koiros-4.2.apk`](apk/Koiros-4.2.apk) straight from this repository. It holds both models: the Emergent lattice (the default) and the Classic koi forms, under **Model**.
+1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.4.apk** from Assets, or take [`apk/Koiros-4.4.apk`](apk/Koiros-4.4.apk) straight from this repository. It holds both models: the Emergent lattice (the default) and the Classic koi forms, under **Model**.
 2. Open the APK. If Android asks, allow that browser or file manager to install apps, then install Koiros.
 3. Open **Koiros**, adjust the preview, and tap **Set wallpaper**. Confirm in Android’s wallpaper picker.
 
@@ -62,6 +62,8 @@ The sliders reach **0.02×** for very gradual motion.
 - **Your apps are solid:** with **Collide with my apps**, dots bounce off the icons, folders, widgets and dock on your home screen, and bodies flow around them. It needs the optional *Koiros app collisions* reader in Accessibility settings, which reads only your launcher and keeps only shapes.
 - **Your phone takes its colours:** with **Theme follows the wallpaper**, Android's Material You theme (system bars, keyboard, Settings and Material apps) and Termux follow the pond's strongest colours as they drift. It needs two permissions granted from a computer or root; `O ostadix/theme-setup.O` sets everything up.
 - **A keyboard in the lattice's colours:** the built-in **Koiros keyboard** (Simple Keyboard, Apache-2.0) draws each letter in the lattice's live colour for where its key sits, on dark keys. Choose it in Android's keyboard settings; no permission or root needed. It has no suggestions, glide typing or voice input.
+- **Spelling correction on the keyboard:** when you finish a word with a space or punctuation, the Koiros keyboard asks Android's spell checker about it and fixes clear slips (teh → the, recieve → receive). One backspace straight after a fix puts your word back, and that word is left alone from then on. It stays out of passwords, addresses, handles, code, acronyms and fields that ask for no corrections. **Spelling correction** in the keyboard's settings turns it off.
+- **A suggestion bar in the lattice's colours:** three words above the keys as you type (the best guess in the middle, your own word in quotes on the left), each drawn in the flowing colour of the keys below it. Tap one to use it. Completions come from a bundled English list of about 60,000 words; corrections from Android's spell checker.
 - **If the wallpaper is ever replaced** (Android drops a live wallpaper whose app crashed): `o run ostadix/wallpaper.O` puts the pond back on the home and lock screens, with root on any Android version, or opens the Koiros wallpaper preview without root.
 - **The whole screen:** bodies spread over all of it, start in a random arrangement every time, and look three-dimensional: near bodies larger and brighter, tilted like galaxies, with home-page parallax.
 

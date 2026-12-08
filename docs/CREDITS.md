@@ -54,11 +54,28 @@ responses, and optional renewal of settled patterns.
 - **License:** Apache License 2.0; [unmodified license text](../LICENSES/Simple-Keyboard-Apache-2.0.txt). Its source files keep their own notices.
 - **Contribution used:** the whole keyboard, as the **Koiros keyboard**: its Java sources under
   [`app/src/rkr/`](../app/src/rkr/simplekeyboard) and its resources in `app/res`.
-  Koiros changes only `KeyboardView.java` (letters, hints, icons and background drawn
-  in the lattice's colours; each change is marked `Koiros:`) and the default theme in
-  `KeyboardTheme.java` (dark with borders). The colours come from
+  Koiros changes `KeyboardView.java` (letters, hints, icons and background drawn
+  in the lattice's colours; each change is marked `Koiros:`), the default theme in
+  `KeyboardTheme.java` (dark with borders), and, from 4.3, `LatinIME.java`,
+  `InputLogic.java`, `RichInputConnection.java`, the settings and `input_view.xml` to add
+  spelling correction and the suggestion bar (new files `SpellCorrector.java` and
+  `SuggestionStripView.java`; the decisions are in Koiros's own
+  [`SpellFix.java`](../app/src/org/ostadix/koilife/SpellFix.java) and
+  [`WordSuggest.java`](../app/src/org/ostadix/koilife/WordSuggest.java)). The colours come from
   [`KoirosKeys.java`](../app/src/org/ostadix/koilife/KoirosKeys.java) and
   [`KeyColours.java`](../app/src/org/ostadix/koilife/KeyColours.java).
+
+## AOSP LatinIME English word list
+
+- **Author:** The Android Open Source Project.
+- **Source:** `dictionaries/en_wordlist.combined.gz` in
+  [LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
+  (dictionary version 54; gzip SHA-256 `07682388185c285d307e341d1733331af8699f735b4137e9f22571017fab69d2`).
+- **License:** Apache License 2.0; [license text](../LICENSES/Simple-Keyboard-Apache-2.0.txt) (the same license).
+- **Contribution used:** words and frequencies for the keyboard's suggestion bar, in
+  `app/assets/words_en.txt`. [`tools/make_wordlist.py`](../tools/make_wordlist.py) keeps words
+  of frequency 60 and above (about 60,000), drops entries flagged offensive, babytalk or
+  nonword, and sorts them.
 
 ## Koiros modifications
 

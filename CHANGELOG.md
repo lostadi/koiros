@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.4 — A suggestion bar in the lattice's colours
+
+- **Words above the keys.** As you type, a bar above the keyboard offers three words: the best guess in the middle, the next on the right, and on the left what you typed, in quotes, to keep it as is. Tap one to put it in with a space. Completions come from an English word list of about 60,000 words ranked by how common they are; corrections for misspellings come from Android's spell checker. A correction that your next space will make is shown in bold.
+- **The words flow with the keys.** Each word is drawn in the lattice's colour for where it sits across the keyboard, the same colour as the letters below it, and flows with them.
+- **Your words join the list.** A word you keep (tap it in quotes, or undo a correction with backspace) is never corrected again and is offered as you type it.
+- **Fewer checks.** A word in the list is no longer sent to the spell checker when you finish it.
+- The bar shows only where corrections are allowed (not in passwords, addresses, or terminals such as Termux). **Suggestion bar** in the keyboard's settings turns it off; **Spelling correction** stays its own switch.
+- The word list is derived from the Android Open Source Project's LatinIME English word list (Apache License 2.0); see [Credits](docs/CREDITS.md). `tools/make_wordlist.py` rebuilds it.
+
+## 4.3 — Spelling correction on the keyboard
+
+- **The keyboard fixes misspelled words.** When a space or punctuation finishes a word, the Koiros keyboard asks Android's spell checker (the one chosen under Settings › System › Languages › Spell checker) and swaps in its suggestion when the slip is clear: the checker is confident, or the word is one edit away from a single best match. Capitals are kept (Teh → The), and names get their capital (monday → Monday).
+- **One backspace undoes a fix.** Straight after a correction, backspace puts back exactly what you typed, and the keyboard remembers not to correct that word again.
+- **It leaves alone** passwords, email and web addresses, fields that ask for no corrections, words with digits, @handles, #tags, paths, hyphenated or dotted parts, ACRONYMS and camelCase.
+- **Spelling correction** in the keyboard's settings turns it off. No dictionary ships in the app: words go only to the spell checker chosen in Android's settings.
+
 ## 4.2 — Lighter on battery; smoke on the keyboard
 
 - **The phone's theme changes less often.** Every theme change restyles every open app and System UI, which costs the whole phone battery, not only Koiros. The theme now follows the lattice at most every five minutes (was 30 seconds), and only once a colour has moved 20 degrees (was 8). The keyboard is unchanged: it still takes the wallpaper's colours at once.

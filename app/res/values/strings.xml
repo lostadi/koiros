@@ -44,6 +44,10 @@
     <!-- Option to enable auto capitalization of sentences -->
     <string name="auto_cap">Auto-capitalization</string>
     <!-- Description for option to enable auto capitalization of sentences -->
+    <string name="show_suggestions">Suggestion bar</string>
+    <string name="show_suggestions_summary">Words above the keys as you type, in the lattice\'s colours. Tap one to use it.</string>
+    <string name="spell_correct">Spelling correction</string>
+    <string name="spell_correct_summary">Fix misspelled words when you finish them, using Android\'s spell checker. Backspace right after a fix undoes it.</string>
     <string name="auto_cap_summary">Capitalize the first word of each sentence</string>
 
     <!-- Preference for input language selection -->

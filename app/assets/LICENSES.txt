@@ -754,3 +754,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+AOSP LatinIME English word list - The Android Open Source Project.
+Source: https://android.googlesource.com/platform/packages/inputmethods/LatinIME/
+File: dictionaries/en_wordlist.combined.gz (dictionary version 54).
+License: Apache License 2.0.
+Words and frequencies, filtered and sorted, are in words_en.txt for the
+keyboard's suggestion bar.

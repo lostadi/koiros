@@ -23,6 +23,18 @@
         android:defaultValue="true"
         android:persistent="true" />
     <SwitchPreference
+        android:key="pref_show_suggestions"
+        android:title="@string/show_suggestions"
+        android:summary="@string/show_suggestions_summary"
+        android:defaultValue="true"
+        android:persistent="true" />
+    <SwitchPreference
+        android:key="pref_spell_correct"
+        android:title="@string/spell_correct"
+        android:summary="@string/spell_correct_summary"
+        android:defaultValue="true"
+        android:persistent="true" />
+    <SwitchPreference
         android:key="pref_show_number_row"
         android:title="@string/show_number_row"
         android:defaultValue="false" />

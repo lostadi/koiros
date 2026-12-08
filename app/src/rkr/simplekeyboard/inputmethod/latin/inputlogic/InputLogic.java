@@ -93,6 +93,7 @@ public final class InputLogic {
         final String rawText = event.getTextToCommit().toString();
         final InputTransaction inputTransaction = new InputTransaction(settingsValues);
         final String text = performSpecificTldProcessingOnTextInput(rawText);
+        mLatinIME.mSpellCorrector.onOtherInput();
         mConnection.commitText(text, 1);
         // Space state must be updated before calling updateShiftState
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
@@ -289,6 +290,7 @@ public final class InputLogic {
      * @param event The event to handle.
      */
     private void handleNonSeparatorEvent(final Event event) {
+        mLatinIME.mSpellCorrector.onOtherInput();
         sendKeyCodePoint(event.mCodePoint);
     }
 
@@ -299,6 +301,7 @@ public final class InputLogic {
      */
     private void handleSeparatorEvent(final Event event, final InputTransaction inputTransaction) {
         sendKeyCodePoint(event.mCodePoint);
+        mLatinIME.mSpellCorrector.onSeparator(mConnection);
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }
@@ -320,6 +323,12 @@ public final class InputLogic {
                 event.isKeyRepeat() && mConnection.getExpectedSelectionStart() > 0
                 ? InputTransaction.SHIFT_UPDATE_LATER : InputTransaction.SHIFT_UPDATE_NOW;
         inputTransaction.requireShiftUpdate(shiftUpdateKind);
+
+        // Straight after a spelling correction, one backspace puts the typed word back.
+        if (!event.isKeyRepeat() && mLatinIME.mSpellCorrector.undo(mConnection)) {
+            return;
+        }
+        mLatinIME.mSpellCorrector.onOtherInput();
 
         if (mConnection.hasSelection()) {
             mConnection.deleteSelectedText();
