@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.5 — Talks to Koiros Home
+
+- **Dots flow around Koiros Home's words.** Koiros Home, a retro text launcher (org.ostadix.home), tells the wallpaper where its clock, apps and command bar sit, and the Emergent lattice's dots keep out of them, without the accessibility service. While it does, the accessibility reader leaves the shapes alone; it reads again once the wallpaper has been hidden. The Classic model is unchanged.
+- **Its text takes the lattice's colours.** Once Koiros Home says hello, the wallpaper sends it the three live colours, at most every five seconds and only when they change, to that one app. Nothing is sent when no such launcher is installed, and the phone's theme is not touched by this.
+
 ## 4.4 — A suggestion bar in the lattice's colours
 
 - **Words above the keys.** As you type, a bar above the keyboard offers three words: the best guess in the middle, the next on the right, and on the left what you typed, in quotes, to keep it as is. Tap one to put it in with a space. Completions come from an English word list of about 60,000 words ranked by how common they are; corrections for misspellings come from Android's spell checker. A correction that your next space will make is shown in bold.

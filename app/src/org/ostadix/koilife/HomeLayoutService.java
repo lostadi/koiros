@@ -97,6 +97,8 @@ public final class HomeLayoutService extends AccessibilityService {
             CharSequence owner = root.getPackageName();
             // Another app or the notification shade is in front: keep the last layout.
             if (home != null && (owner == null || !home.contentEquals(owner))) return;
+            // Koiros Home sent its own layout while the wallpaper is showing: it outranks this reading.
+            if (HomeLayout.launcherAt != 0) return;
             measureScreen();
             items = 0; visited = 0;
             collect(root, 0, false);

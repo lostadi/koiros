@@ -197,6 +197,8 @@ public final class PondWallpaperService extends WallpaperService {
             int found = follower.peaks(themeHues);
             follower.glide(themeHues, found, now, themeGlide);
             KoirosKeys.publish(PondWallpaperService.this, themeGlide);
+            if (launcherSeenAt >= visibleSince)
+                launcherColours.send(PondWallpaperService.this, LauncherColours.fromHues(themeGlide), false);
             if (!themeFollow) return;
             if (!ThemeWriter.canWrite(PondWallpaperService.this) && !ThemeWriter.canTellTermux(PondWallpaperService.this)) return;
             if (!follower.next(themeGlide, now, themeGlide)) return;
@@ -209,6 +211,10 @@ public final class PondWallpaperService extends WallpaperService {
             dayHandler.post(() -> ThemeWriter.apply(PondWallpaperService.this, seed, second, third));
         }
         private static final long THEME_CHECK_MS = 5000;
+        private static final String LAUNCHER_LAYOUT = "org.ostadix.home.LAYOUT", LAUNCHER_HELLO = "org.ostadix.home.HELLO";
+        private final LauncherColours launcherColours = new LauncherColours();
+        /** Uptime when Koiros Home last said hello (asking for colours), and when the engine last became visible. */
+        private long launcherSeenAt = -1, visibleSince;
         private final ThemeFollower follower = new ThemeFollower();
         private final double[] themeHues = new double[3], themeGlide = new double[3];
         private long themeCheckedAt;
@@ -226,10 +232,12 @@ public final class PondWallpaperService extends WallpaperService {
             visible = nowVisible;
             resetTiming(); cancel();
             if (visible) {
+                visibleSince = SystemClock.uptimeMillis();
                 nextPowerCheck = 0; markInteraction(); settings.configure(renderer);
                 welcomeBack();
                 schedule();
             } else {
+                HomeLayout.launcherAt = 0;   // the next home screen may be another launcher
                 lastHiddenAt = System.currentTimeMillis();
                 remember();
             }
@@ -363,6 +371,24 @@ public final class PondWallpaperService extends WallpaperService {
         }
         /** The launcher reports a tap on empty wallpaper: the forms come to look. */
         @Override public Bundle onCommand(String action, int x, int y, int z, Bundle extras, boolean resultRequested) {
+            // Koiros Home (org.ostadix.home) says where its words are, or hello.
+            if (LAUNCHER_LAYOUT.equals(action) || LAUNCHER_HELLO.equals(action)) {
+                long now = SystemClock.uptimeMillis();
+                // Only a hello asks for colours; Koiros Home sends one when its text follows the wallpaper.
+                if (LAUNCHER_HELLO.equals(action)) launcherSeenAt = now;
+                if (LAUNCHER_LAYOUT.equals(action) && extras != null) {
+                    float[] shapes = extras.getFloatArray("shapes");
+                    int width = touchWidth(), height = touchHeight();
+                    if (shapes != null && width > 0 && height > 0) {
+                        HomeLayout.current = HomeLayout.fromShapes(width, height, shapes, extras.getInt("count"));
+                        HomeLayout.launcherAt = now;
+                        schedule();
+                    }
+                } else if (!isPreview() && (themeGlide[0] != 0 || themeGlide[1] != 0 || themeGlide[2] != 0)) {
+                    launcherColours.send(PondWallpaperService.this, LauncherColours.fromHues(themeGlide), true);
+                }
+                return null;
+            }
             if (WallpaperManager.COMMAND_TAP.equals(action) && visible && !destroyed && renderer != null
                     && settings.companion()) {
                 int width = touchWidth(), height = touchHeight();

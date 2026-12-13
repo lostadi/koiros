@@ -28,6 +28,13 @@ public final class HomeLayout {
     public static volatile HomeLayout current;
     /** The launcher's page offset as the wallpaper last heard it. */
     public static volatile double liveOffset, liveStep;
+    /**
+     * When Koiros Home last sent its own layout (uptime ms), or 0 when it has not
+     * since the wallpaper was last hidden. While it is set the accessibility reader
+     * leaves the shapes alone: the launcher knows where its words are better than a
+     * reading of its window does.
+     */
+    public static volatile long launcherAt;
 
     public final float[] shapes;
     public final boolean[] paged;
@@ -41,6 +48,35 @@ public final class HomeLayout {
         this.screenWidth = screenWidth; this.screenHeight = screenHeight;
         this.offset = offset; this.step = step;
     }
+
+    /**
+     * Shapes sent ready-made by Koiros Home (org.ostadix.home): centre x, centre y,
+     * half width, half height and corner radius per shape, in screen pixels. They
+     * are copied (the snapshot owns its data), capped at MAX_SHAPES and never paged:
+     * that launcher has a single page.
+     */
+    public static HomeLayout fromShapes(int screenWidth, int screenHeight, float[] sent, int count) {
+        int given = Math.max(0, Math.min(Math.min(count, MAX_SHAPES), sent.length / STRIDE));
+        float[] shapes = new float[MAX_SHAPES * STRIDE];
+        int n = 0;
+        // Any app showing the wallpaper can send these: drop non-finite shapes and keep the rest on screen.
+        for (int k = 0; k < given; k++) {
+            int o = k * STRIDE;
+            boolean finite = true;
+            for (int j = 0; j < STRIDE; j++) finite &= !Float.isNaN(sent[o + j]) && !Float.isInfinite(sent[o + j]);
+            if (!finite) continue;
+            float hw = clamp(sent[o + 2], 0, screenWidth), hh = clamp(sent[o + 3], 0, screenHeight);
+            int d = n++ * STRIDE;
+            shapes[d] = clamp(sent[o], -screenWidth, 2f * screenWidth);
+            shapes[d + 1] = clamp(sent[o + 1], -screenHeight, 2f * screenHeight);
+            shapes[d + 2] = hw;
+            shapes[d + 3] = hh;
+            shapes[d + 4] = clamp(sent[o + 4], 0, Math.min(hw, hh));
+        }
+        return new HomeLayout(shapes, new boolean[MAX_SHAPES], n, screenWidth, screenHeight, 0, 0);
+    }
+
+    private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
 
     /**
      * Builds shapes from launcher items given by their screen bounds.

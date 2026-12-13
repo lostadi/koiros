@@ -21,6 +21,9 @@ public final class HomeLayoutTest {
         anotherOrientationIsIgnored();
         bounceReflectsOnlyMotionIntoTheSurface();
         dotsStayOutOfApps();
+        launcherShapesAreCopied();
+        launcherShapesAreCapped();
+        launcherShapesAreSanitised();
         System.out.println("HomeLayoutTest passed: " + checks + " checks");
     }
 
@@ -169,5 +172,35 @@ public final class HomeLayoutTest {
     private static void check(boolean condition, String message) {
         checks++;
         if (!condition) throw new AssertionError(message);
+    }
+
+    /** Koiros Home sends its words as ready-made shapes: they are copied, never paged. */
+    private static void launcherShapesAreCopied() {
+        float[] sent = { 100, 200, 50, 20, 8,  300, 400, 60, 10, 5 };
+        HomeLayout layout = HomeLayout.fromShapes(W, H, sent, 2);
+        check(layout.count == 2, "two launcher shapes kept");
+        check(layout.shapes[5] == 300 && layout.shapes[9] == 5, "launcher shapes copied as sent");
+        check(!layout.paged[0] && !layout.paged[1], "launcher shapes are not paged");
+        sent[0] = -1;
+        check(layout.shapes[0] == 100, "the snapshot owns its copy");
+        check(layout.screenWidth == W && layout.screenHeight == H, "screen size kept");
+    }
+
+    private static void launcherShapesAreCapped() {
+        float[] many = new float[(HomeLayout.MAX_SHAPES + 40) * HomeLayout.STRIDE];
+        check(HomeLayout.fromShapes(W, H, many, HomeLayout.MAX_SHAPES + 40).count == HomeLayout.MAX_SHAPES,
+                "at most MAX_SHAPES launcher shapes");
+        check(HomeLayout.fromShapes(W, H, new float[7], 9).count == 1, "count never exceeds the array");
+    }
+
+    /** Any app showing the wallpaper can send shapes: non-finite ones are dropped, the rest kept on screen. */
+    private static void launcherShapesAreSanitised() {
+        float[] sent = { Float.NaN, 10, 5, 5, 1,   100, 100, 1e30f, 1e30f, 4,   200, 300, 40, 20, 8 };
+        HomeLayout layout = HomeLayout.fromShapes(W, H, sent, 3);
+        check(layout.count == 2, "the NaN shape is dropped, got " + layout.count);
+        check(layout.shapes[2] <= W && layout.shapes[3] <= H, "huge half sizes clamped to the screen");
+        check(layout.shapes[5] == 200 && layout.shapes[9] == 8, "an ordinary shape is kept as sent");
+        float[] infinite = { 100, 100, Float.POSITIVE_INFINITY, 5, 1 };
+        check(HomeLayout.fromShapes(W, H, infinite, 1).count == 0, "an infinite shape is dropped");
     }
 }
