@@ -703,6 +703,11 @@ public final class DotLattice {
      * bonds. Each pair of neighbouring cells is visited once.
      */
     private void pairs(double dt) {
+        // The farthest any pair can reach (largest exclusion, both fully red), so
+        // most candidate pairs are dismissed on distance alone. Same expression as
+        // interact's, with a hair of margin; pairs within it are judged exactly.
+        double most = (.5 * (EXCLUSION[0] + EXCLUSION[0]) * spacing * (1 + redRepulsion * Math.sqrt(1.0 * 1.0)) + .2 * spacing) * 1.000001;
+        maxReach2 = most * most;
         for (int cy = 0; cy < rows; cy++) {
             for (int cx = 0; cx < cols; cx++) {
                 int k = cy * cols + cx;
@@ -724,12 +729,15 @@ public final class DotLattice {
         for (int s = cellStart[k], e = cellStart[k + 1]; s < e; s++) interact(i, cellItems[s], dt);
     }
 
+    private double maxReach2;
+
     private void interact(int i, int j, double dt) {
+        double dx = x[j] - x[i], dy = y[j] - y[i], du = z1[j] - z1[i], dw = z2[j] - z2[i];
+        double d2 = dx * dx + dy * dy + du * du + dw * dw;
+        if (d2 >= maxReach2) return;
         double keepOut = .5 * (EXCLUSION[valence[i]] + EXCLUSION[valence[j]]) * spacing
             * (1 + redRepulsion * Math.sqrt(redness[i] * redness[j]));
         double reach = keepOut + .2 * spacing;
-        double dx = x[j] - x[i], dy = y[j] - y[i], du = z1[j] - z1[i], dw = z2[j] - z2[i];
-        double d2 = dx * dx + dy * dy + du * du + dw * dw;
         if (d2 >= reach * reach) return;
         double d = Math.sqrt(d2), nx, ny, nu, nw;
         if (d > 1e-9) { nx = dx / d; ny = dy / d; nu = du / d; nw = dw / d; } else { nx = 1; ny = 0; nu = 0; nw = 0; d = 1e-9; }
@@ -812,6 +820,11 @@ public final class DotLattice {
      * they spread evenly around it: a lattice holds its shape instead of
      * folding, and chains stay smooth.
      */
+    // Each arm of the dot being bent, computed once: far end, unit direction, length.
+    private final int[] armEnd = new int[MAX_BONDS];
+    private final double[] armX = new double[MAX_BONDS], armY = new double[MAX_BONDS], armU = new double[MAX_BONDS],
+        armW = new double[MAX_BONDS], armL = new double[MAX_BONDS];
+
     private void bend() {
         double k = bendStiffness;
         for (int i = 0; i < count; i++) {
@@ -822,15 +835,22 @@ public final class DotLattice {
                 int j = edgeA[ep] == i ? edgeB[ep] : edgeA[ep];
                 double ax = x[j] - x[i], ay = y[j] - y[i], au = z1[j] - z1[i], aw = z2[j] - z2[i];
                 double la = Math.sqrt(ax * ax + ay * ay + au * au + aw * aw);
+                armEnd[p] = j; armL[p] = la;
                 if (la < 1e-9) continue;
-                ax /= la; ay /= la; au /= la; aw /= la;
+                armX[p] = ax / la; armY[p] = ay / la; armU[p] = au / la; armW[p] = aw / la;
+            }
+            for (int p = 0; p < n; p++) {
+                int ep = adjacent[base + p];
+                int j = armEnd[p];
+                double la = armL[p];
+                if (la < 1e-9) continue;
+                double ax = armX[p], ay = armY[p], au = armU[p], aw = armW[p];
                 for (int q = p + 1; q < n; q++) {
                     int eq = adjacent[base + q];
-                    int m = edgeA[eq] == i ? edgeB[eq] : edgeA[eq];
-                    double bx = x[m] - x[i], by = y[m] - y[i], bu = z1[m] - z1[i], bw = z2[m] - z2[i];
-                    double lb = Math.sqrt(bx * bx + by * by + bu * bu + bw * bw);
+                    int m = armEnd[q];
+                    double lb = armL[q];
                     if (lb < 1e-9) continue;
-                    bx /= lb; by /= lb; bu /= lb; bw /= lb;
+                    double bx = armX[q], by = armY[q], bu = armU[q], bw = armW[q];
                     double c = k * edgeStrength[ep] * edgeStrength[eq] * spacing;
                     double cos = ax * bx + ay * by + au * bu + aw * bw;
                     double fjx = -c * (bx - cos * ax) / la, fjy = -c * (by - cos * ay) / la;

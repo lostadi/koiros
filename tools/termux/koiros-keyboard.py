@@ -4,7 +4,8 @@
 #   koiros-keyboard.py RRGGBB [RRGGBB RRGGBB] OUT.zip
 #
 # Writes a Gboard image-theme package in the wallpaper's colours: a near-black
-# background glowing faintly with the pond's three main colours. Each time the
+# background glowing faintly with the pond's three main colours, seen through an
+# old LCD screen's lattice of square dots. Each time the
 # pond's colours glide, it is drawn again. The style sheet and metadata are the
 # ones Gboard itself writes for an image theme (tools/termux/gboard/). Gboard
 # reads only the pictures from a custom image theme: rules or colour variables
@@ -50,6 +51,29 @@ def gradient(width, height, hues):
     return image.resize((width, height), Image.BICUBIC)
 
 
+PITCH = 5  # screen-lattice pitch in theme pixels: a lit dot of PITCH-1, a one-pixel gap
+
+
+def lattice(image):
+    """The old LCD screen: the glow seen through a matrix of square dots. Each
+    dot shows the glow lifted toward the lattice's brightness; the one-pixel
+    gaps between dots stay near black, and every other row of dots is a touch
+    dimmer, like a scanned tube."""
+    from PIL import ImageChops
+    w, h = image.size
+    tile = Image.new("L", (PITCH, PITCH * 2), 34)
+    for y in range(PITCH * 2):
+        for x in range(PITCH):
+            if x < PITCH - 1 and y % PITCH < PITCH - 1:
+                tile.putpixel((x, y), 255 if y < PITCH else 214)
+    mask = Image.new("L", (w, h))
+    for y in range(0, h, PITCH * 2):
+        for x in range(0, w, PITCH):
+            mask.paste(tile, (x, y))
+    lit = image.point(lambda v: min(255, int(v * 2.1 + 10)))
+    return ImageChops.multiply(lit, Image.merge("RGB", (mask, mask, mask)))
+
+
 def jpeg(image):
     out = io.BytesIO()
     image.save(out, "JPEG", quality=92)
@@ -69,9 +93,9 @@ def main(argv):
     out = pathlib.Path(out[0])
     tmp = out.with_suffix(".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as package:
-        package.writestr("background", jpeg(gradient(728, 476, hues)))
-        package.writestr("original_cropping", jpeg(gradient(910, 512, hues)))
-        package.writestr("thumbnail", jpeg(gradient(384, 233, hues)))
+        package.writestr("background", jpeg(lattice(gradient(728, 476, hues))))
+        package.writestr("original_cropping", jpeg(lattice(gradient(910, 512, hues))))
+        package.writestr("thumbnail", jpeg(lattice(gradient(384, 233, hues))))
         package.write(TEMPLATE / "metadata.binarypb", "metadata.binarypb")
         package.write(TEMPLATE / "style_sheet.binarypb", "style_sheet.binarypb")
     tmp.replace(out)
