@@ -12,7 +12,7 @@ import java.util.Locale;
  *
  * Compile it with the app sources against android.jar, dex it with d8, then run
  * on a device (root or adb shell) with the dex on the class path:
- *   CLASSPATH=probe.dex app_process /system/bin org.ostadix.koilife.LatticeProbe  *       OUT lattice|classic SECONDS FPS WIDTH HEIGHT SHOT_SECONDS[,...] [DRIFT]
+ *   CLASSPATH=probe.dex app_process /system/bin org.ostadix.koilife.LatticeProbe  *       OUT lattice|classic SECONDS FPS WIDTH HEIGHT SHOT_SECONDS[,...] [DRIFT [LATTICES [FORM]]]
  * "Lit" counts cells of a 16x36 grid holding bright pixels; change is the mean
  * absolute brightness change of that grid per second.
  */
@@ -24,11 +24,13 @@ public final class LatticeProbe {
         int w = Integer.parseInt(a[4]), h = Integer.parseInt(a[5]);
         String[] shotList = a[6].split(",");
         double motion = a.length > 7 ? Double.parseDouble(a[7]) : 0.11;
+        int lattices = a.length > 8 ? Integer.parseInt(a[8]) : 7;
+        double form = a.length > 9 ? Double.parseDouble(a[9]) : 0.10;
         long seed = 821166217176535313L;
         Pond r = lattice ? new LatticeRenderer(seed) : new KoiRenderer(seed);
         r.configure(1, 1.0, 14000, false, true);
-        r.setAnimationSpeeds(motion, 0.10, 0.41);
-        r.configurePopulation(7, true, true, true);
+        r.setAnimationSpeeds(motion, form, 0.41);
+        r.configurePopulation(lattices, true, true, true);
         r.setTouchRipplesEnabled(false);
         r.setPointBudget(9000);
         Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
