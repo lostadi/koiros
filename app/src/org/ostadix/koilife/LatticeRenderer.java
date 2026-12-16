@@ -616,9 +616,14 @@ public final class LatticeRenderer implements Pond {
             // body in step swells and brightens as one on every beat.
             double beat = .5 + .5 * Math.cos(drawPhase[i]);
             double near = bounded((nearness - .4) / .7, 0, 1);
-            dotSize[i] = (float) (stroke * (.8 + .62 * near) * (1 + .18 * character * beat) * (1 + .3 * heat));
-            dotLight[i] = (float) ((.86 + .14 * near) * (1 - .14 * character * (1 - beat)));
-            dotGlow[i] = glow ? (float) Math.max(character * beat * beat * beat * beat, heat * heat) : 0;
+            // Structure: seams between domains dim (low coherence); a passing wave
+            // lifts a dot toward full light, a little larger, and glowing.
+            double wave = bounded((dots.excite[i] - DotLattice.EXCITE_REST) / 3.2, 0, 1);
+            double seam = .7 + .3 * dots.coherence[i];
+            dotSize[i] = (float) (stroke * (.8 + .62 * near) * (1 + .18 * character * beat) * (1 + .3 * heat) * (1 + .25 * wave));
+            double light = (.86 + .14 * near) * (1 - .14 * character * (1 - beat)) * seam;
+            dotLight[i] = (float) (light + (1 - light) * wave);
+            dotGlow[i] = glow ? (float) Math.max(Math.max(character * beat * beat * beat * beat, heat * heat), wave * wave) : 0;
             int layer = (int) (near * (LAYERS - 1) + .5);
             dotLayer[i] = layer;
             layerCounts[layer]++;

@@ -376,7 +376,7 @@ public final class DotLattice {
             for (int k = 0; k < 32; k++) {
                 double cx = (rand() - .5) * (width - 2 * marginX), cy = (rand() - .5) * (height - 2 * marginY);
                 double gap = 1e9;
-                for (int q = 0; q < b; q++) gap = Math.min(gap, Math.hypot(cx - placedX[q], cy - placedY[q]) - placedR[q] - radius);
+                for (int q = 0; q < b; q++) gap = Math.min(gap, Math.sqrt(cx - placedX[q] * cx - placedX[q] + cy - placedY[q] * cy - placedY[q]) - placedR[q] - radius);
                 if (gap > best) { best = gap; bestX = cx; bestY = cy; }
             }
             placedX[b] = bestX; placedY[b] = bestY; placedR[b] = radius;
@@ -429,6 +429,7 @@ public final class DotLattice {
             // Inner dots take the recipe's first (higher) valences, outer dots the last.
             baseValence[i] = valence[i] = recipe[Math.min(recipe.length - 1, k * recipe.length / Math.max(1, dots))];
             geneSpacing[i] = 1; geneBreath[i] = .14; geneSwim[i] = 1; mass[i] = 1; redness[i] = 0;
+            excite[i] = EXCITE_REST; recovery[i] = RECOVERY_REST; orientX[i] = orientY[i] = 0; coherence[i] = 1;
             nativeHue[i] = hue[i] = baseHue;
             nativeSpin[i] = spin[i] = baseSpin;
             nativeDepth[i] = depth[i] = baseDepth;
@@ -631,6 +632,9 @@ public final class DotLattice {
                 // The leading rows take the recipe's first (higher) valences.
                 baseValence[i] = valence[i] = recipe[Math.min(recipe.length - 1, n * recipe.length / Math.max(1, emitTotal))];
                 geneSpacing[i] = 1; geneBreath[i] = .14; geneSwim[i] = 1; mass[i] = 1; redness[i] = 0;
+                // The leading row arrives excited, so a wave runs back through the group as it lands.
+                excite[i] = emitRow == 0 ? 1.8 : EXCITE_REST; recovery[i] = RECOVERY_REST;
+                orientX[i] = orientY[i] = 0; coherence[i] = 1;
                 nativeHue[i] = hue[i] = emitHue;
                 nativeSpin[i] = spin[i] = emitSpin;
                 nativeDepth[i] = depth[i] = emitDepth;
@@ -750,6 +754,8 @@ public final class DotLattice {
             if (arrivalDue >= 1) { arrivalDue -= 1; arrive(); }
         }
         if (emitting) emitGroup(dt);
+        Arrays.fill(idX, 0); Arrays.fill(idY, 0); Arrays.fill(idTurn, 0); Arrays.fill(idN, 0);
+        contactAlign = 0; contactCount = 0;
         for (int i = 0; i < count; i++) {
             cosP[i] = Math.cos(phase[i]); sinP[i] = Math.sin(phase[i]);
             cosH[i] = Math.cos(heading[i]); sinH[i] = Math.sin(heading[i]);
@@ -758,6 +764,8 @@ public final class DotLattice {
             fx[i] = fy[i] = fz1[i] = fz2[i] = 0;
             weightSum[i] = syncSum[i] = hueSum[i] = spinSum[i] = headSum[i] = depthSum[i] = 0;
             neighbours[i] = 0;
+            torque[i] = cohSum[i] = exciteSum[i] = 0;
+            if (bodyOf[i] >= 0) { idX[bodyOf[i]] += x[i] * cosA + z1[i] * sinA; idY[bodyOf[i]] += y[i] * cosB + z2[i] * sinB; idN[bodyOf[i]]++; }
             px[i] = x[i] * cosA + z1[i] * sinA; py[i] = y[i] * cosB + z2[i] * sinB;
             // Colour is kind: properties read from the hue as drawn.
             double shown = Math.toRadians(hue[i] + 214), cx = Math.cos(shown), cy = Math.sin(shown);
@@ -868,6 +876,19 @@ public final class DotLattice {
         double d = Math.sqrt(d2), nx, ny, nu, nw;
         if (d > 1e-9) { nx = dx / d; ny = dy / d; nu = du / d; nw = dw / d; } else { nx = 1; ny = 0; nu = 0; nw = 0; d = 1e-9; }
         boolean bonded = bondedTo(i, j);
+        // Domains: neighbouring dots of different bodies with the same symmetry
+        // turn their bodies toward a shared orientation.
+        double aligned = 0;
+        boolean differ = bodyOf[i] != bodyOf[j] || bodyOf[i] < 0;
+        if (differ && SYMMETRY[baseValence[i]] == SYMMETRY[baseValence[j]] && degree[i] > 1 && degree[j] > 1) {
+            if (orientMag[i] > .3 && orientMag[j] > .3) {
+                double c = unitX[i] * unitY[j] - unitY[i] * unitX[j];
+                aligned = unitX[i] * unitX[j] + unitY[i] * unitY[j];
+                if (bodyOf[i] >= 0) idTurn[bodyOf[i]] += c;
+                if (bodyOf[j] >= 0) idTurn[bodyOf[j]] -= c;
+                contactAlign += aligned; contactCount++;
+            }
+        }
         // Without collisions, dots of different lineages pass through each other.
         boolean apart = !collisions && lineage[i] != lineage[j];
         double f = 0, core = coreFraction * spacing;
@@ -888,6 +909,12 @@ public final class DotLattice {
                 // Quorum also stops a crowded body taking in other kinds, so
                 // small bodies fuse freely but none keeps absorbing.
                 if (lineage[i] != lineage[j]) affinity *= (1 - crowding[i]) * (1 - crowding[j]);
+                // Assembly: rims of different bodies dock where their lattices line up,
+                // and a chain's free tip bridges to whatever it reaches.
+                if (differ) {
+                    if (aligned > 0) affinity *= 1 + dockAffinity * aligned * aligned;
+                    if ((baseValence[i] == 2 && degree[i] < 2) || (baseValence[j] == 2 && degree[j] < 2)) affinity *= 1 + dockAffinity;
+                }
                 if (rand() < bondRate * rewire * affinity * dt) addEdge(i, j);
             }
         }
@@ -907,12 +934,16 @@ public final class DotLattice {
                 edgeStrength[e] -= dt / UNBOND_SECONDS;
                 if (edgeStrength[e] <= 0) { removeEdge(e); continue; }
             } else {
-                edgeStrength[e] = Math.min(1, edgeStrength[e] + dt / BOND_SECONDS);
+                double grown = Math.min(1, edgeStrength[e] + dt / BOND_SECONDS);
+                // A dock that has just taken hold fires both its dots: assembly sends a wave.
+                if (edgeDock[e] && edgeStrength[e] < 1 && grown >= 1) { excite[a] = 2; excite[b] = 2; }
+                edgeStrength[e] = grown;
                 double outOfStep = .5 - .5 * (cosP[a] * cosP[b] + sinP[a] * sinP[b]);
                 double unrest = .5 * (restless[a] + restless[b]);
                 double crowd = .5 * (crowding[a] + crowding[b]);
                 double hazard = fragility * rewire * (.05 + outOfStep * outOfStep + restlessness * unrest * unrest
                     + quorumFray * crowd + redFray * redness[a] * redness[b]);
+                if (edgeDock[e]) hazard *= dockHold;
                 if (d > breakFraction * spacing || leaving[a] || leaving[b] || rand() < hazard * dt) {
                     edgeDying[e] = true;
                 }
@@ -938,6 +969,11 @@ public final class DotLattice {
             headSum[a] += s * turn; headSum[b] -= s * turn;
             double depthDiff = depth[b] - depth[a];
             depthSum[a] += s * depthDiff; depthSum[b] -= s * depthDiff;
+            double exciteDiff = excite[b] - excite[a];
+            exciteSum[a] += s * exciteDiff; exciteSum[b] -= s * exciteDiff;
+            double agree = baseValence[a] == baseValence[b] && orientMag[a] > 1e-6 && orientMag[b] > 1e-6
+                ? unitX[a] * unitX[b] + unitY[a] * unitY[b] : 1;
+            cohSum[a] += s * agree; cohSum[b] += s * agree;
         }
     }
 
@@ -955,16 +991,33 @@ public final class DotLattice {
         double k = bendStiffness * (1 + 2 * (1 - character));
         for (int i = 0; i < count; i++) {
             int n = degree[i], base = i * MAX_BONDS;
-            if (n < 2) continue;
+            if (n == 0) { orientX[i] = orientY[i] = orientMag[i] = unitX[i] = unitY[i] = 0; continue; }
+            int fold = SYMMETRY[baseValence[i]];
+            double ox = 0, oy = 0;
             for (int p = 0; p < n; p++) {
                 int ep = adjacent[base + p];
                 int j = edgeA[ep] == i ? edgeB[ep] : edgeA[ep];
                 double ax = x[j] - x[i], ay = y[j] - y[i], au = z1[j] - z1[i], aw = z2[j] - z2[i];
                 double la = Math.sqrt(ax * ax + ay * ay + au * au + aw * aw);
                 armEnd[p] = j; armL[p] = la;
+                // The bond's direction on the plane, raised to the m-th power:
+                // (ax + i ay)^m / |ax + i ay|^m, with the length's power found without a root where m is even.
+                double flat2 = ax * ax + ay * ay;
+                if (flat2 > 1e-24) {
+                    double rc = 1, rs = 0;
+                    for (int f = 0; f < fold; f++) { double t = rc * ax - rs * ay; rs = rc * ay + rs * ax; rc = t; }
+                    double scale = fold == 2 ? flat2 : fold == 4 ? flat2 * flat2 : fold == 6 ? flat2 * flat2 * flat2
+                        : fold == 3 ? flat2 * Math.sqrt(flat2) : Math.sqrt(flat2);
+                    ox += rc / scale; oy += rs / scale;
+                }
                 if (la < 1e-9) continue;
                 armX[p] = ax / la; armY[p] = ay / la; armU[p] = au / la; armW[p] = aw / la;
             }
+            orientX[i] = ox / n; orientY[i] = oy / n;
+            double mag = Math.sqrt(orientX[i] * orientX[i] + orientY[i] * orientY[i]);
+            orientMag[i] = mag;
+            if (mag > 1e-9) { unitX[i] = orientX[i] / mag; unitY[i] = orientY[i] / mag; } else { unitX[i] = unitY[i] = 0; }
+            if (n < 2) continue;
             for (int p = 0; p < n; p++) {
                 int ep = adjacent[base + p];
                 int j = armEnd[p];
@@ -1040,11 +1093,24 @@ public final class DotLattice {
             phase[i] += dt * (lineageOmega[lineage[i]] * omegaScale[i] * mood * (1 + pacemaker * (deep - .8))
                 + rhythmExclusion[i] * syncCoupling * syncSum[i] * norm);
             if (phase[i] > 1e4) phase[i] -= 2 * Math.PI * Math.floor(phase[i] / (2 * Math.PI));
-            spin[i] += dt * (spinDiffusion * spinSum[i] * norm + spinMemory * (nativeSpin[i] - spin[i]));
+            spin[i] += dt * (spinDiffusion * spinSum[i] * norm + spinMemory * (nativeSpin[i] - spin[i]) );
+            // Coherence: agreement with bonded neighbours' orientation (loose dots and chain ends count as agreeing).
+            coherence[i] = degree[i] > 1 && w > 1e-6 ? clamp(cohSum[i] / w, 0, 1) : 1;
+            // The excitable signal: a cubic rise, spreading along bonds, and a slow recovery.
+            double stimulus = redness[i] > .55 ? 1.2 * (redness[i] - .55) / .45 : 0;
+            double u = excite[i], r = recovery[i];
+            excite[i] = clamp(u + dt * waveRate * (u - u * u * u / 3 - r + stimulus + waveCoupling * exciteSum[i]), -2.5, 2.5);
+            recovery[i] = r + dt * waveRate * waveSlow * (u + .7 - .8 * r);
             // The spin a dot remembers follows what its body does, and its lineage.
             nativeSpin[i] += dt * (hueLearning * (spin[i] - nativeSpin[i]) + (lineageSpin[lineage[i]] - nativeSpin[i]) / 40);
             depth[i] += dt * (depthDiffusion * depthSum[i] * norm + depthMemory * (nativeDepth[i] - depth[i]));
             heading[i] += dt * alignment * headSum[i] * norm + wander * character * character * Math.sqrt(dt) * (rand() - .5) * 2;
+            // Filaments: a chain's free tip turns outward, away from the dot it holds, and grows.
+            if (baseValence[i] == 2 && degree[i] == 1) {
+                int e0 = adjacent[i * MAX_BONDS], j0 = edgeA[e0] == i ? edgeB[e0] : edgeA[e0];
+                double out = Math.atan2(py[i] - py[j0], px[i] - px[j0]);
+                heading[i] += dt * tipGrowth * Math.sin(out - heading[i]);
+            }
             // Near or beyond an edge: the inward direction, weighted by closeness
             // (one at wallZone inside the edge, and more beyond it).
             double inX = 0, inY = 0;
@@ -1141,6 +1207,14 @@ public final class DotLattice {
             double orbitAngle = phase[i] + heading[i];
             targetX += strokeOrbit * character * Math.cos(orbitAngle);
             targetY += strokeOrbit * character * Math.sin(orbitAngle);
+            // Domains: a body turns about its centre as its contacts ask, until its
+            // lattice lines up with its neighbours' (angle change is the mismatch / m).
+            int id = bodyOf[i];
+            if (id >= 0 && idN[id] > 0 && idTurn[id] != 0) {
+                double omega = alignTorque * idTurn[id] / idN[id] / SYMMETRY[baseValence[i]];
+                double rx = sx - idX[id] / idN[id], ry = sy - idY[id] / idN[id];
+                targetX += -omega * ry; targetY += omega * rx;
+            }
             // Swim along its heading.
             targetX += swim * geneSwim[i] * mood * cosH[i];
             targetY += swim * geneSwim[i] * mood * sinH[i];
@@ -1309,6 +1383,9 @@ public final class DotLattice {
         baseValence[to] = baseValence[from];
         geneSpacing[to] = geneSpacing[from]; geneBreath[to] = geneBreath[from]; geneSwim[to] = geneSwim[from];
         mass[to] = mass[from]; redness[to] = redness[from];
+        excite[to] = excite[from]; recovery[to] = recovery[from];
+        orientX[to] = orientX[from]; orientY[to] = orientY[from]; coherence[to] = coherence[from];
+        orientMag[to] = orientMag[from]; unitX[to] = unitX[from]; unitY[to] = unitY[from];
         z1[to] = z1[from]; z2[to] = z2[from]; vz1[to] = vz1[from]; vz2[to] = vz2[from];
         px[to] = px[from]; py[to] = py[from];
         bodyOf[to] = bodyOf[from];
@@ -1335,6 +1412,8 @@ public final class DotLattice {
     private void addEdge(int i, int j) {
         int e = edgeCount++;
         edgeA[e] = i; edgeB[e] = j; edgeStrength[e] = 0; edgeDying[e] = false;
+        // A docking bond joins two bodies, or a chain's tip to another body.
+        edgeDock[e] = bodyOf[i] != bodyOf[j] && bodyOf[i] >= 0 && bodyOf[j] >= 0;
         adjacent[i * MAX_BONDS + degree[i]++] = e;
         adjacent[j * MAX_BONDS + degree[j]++] = e;
     }
@@ -1345,7 +1424,7 @@ public final class DotLattice {
         int last = --edgeCount;
         if (e != last) {
             edgeA[e] = edgeA[last]; edgeB[e] = edgeB[last];
-            edgeStrength[e] = edgeStrength[last]; edgeDying[e] = edgeDying[last];
+            edgeStrength[e] = edgeStrength[last]; edgeDying[e] = edgeDying[last]; edgeDock[e] = edgeDock[last];
             retarget(edgeA[e], last, e);
             retarget(edgeB[e], last, e);
         }
@@ -1374,6 +1453,43 @@ public final class DotLattice {
      * is a fusion; an earlier body now spread over two groups has divided.
      * Watching changes nothing about the dots.
      */
+    // ---- Emergent structure (4.6) ----
+    /**
+     * Lattice orientation: each dot reads the m-fold orientation of its bonds
+     * (m = 2 for chains, 3 for honeycomb, 4 for square nets, 6 for crystals) as
+     * the mean of (bond direction)^m, a unit vector when its bonds sit evenly.
+     * Neighbouring dots of different bodies turn their bodies toward a shared
+     * orientation (domains); free rim dots dock more readily and hold longer
+     * when their orientations match (bodies assemble into frameworks); a chain's
+     * free tip grows outward and bridges to what it meets (filaments). How well
+     * a dot agrees with its bonded neighbours is its coherence: seams between
+     * domains show as dimmer dots.
+     */
+    private static final int[] SYMMETRY = {1, 1, 2, 3, 4, 6, 6};
+    final double[] orientX = new double[MAX_DOTS], orientY = new double[MAX_DOTS], coherence = new double[MAX_DOTS];
+    // The orientation's strength and unit direction, worked out once per dot per step.
+    private final double[] orientMag = new double[MAX_DOTS], unitX = new double[MAX_DOTS], unitY = new double[MAX_DOTS];
+    private final double[] torque = new double[MAX_DOTS], cohSum = new double[MAX_DOTS], exciteSum = new double[MAX_DOTS];
+    final boolean[] edgeDock = new boolean[MAX_EDGES];
+    double alignTorque = 2, dockAffinity = 3, dockHold = .3, tipGrowth = 2.5;
+    // Per body (by identity): centre on the screen, and the turning its contacts ask for.
+    private final double[] idX = new double[IDS], idY = new double[IDS], idTurn = new double[IDS];
+    private final int[] idN = new int[IDS];
+    /** Where bodies touch: summed alignment (cos of the m-fold mismatch) and contacts, this step. */
+    double contactAlign; int contactCount;
+    /**
+     * An excitable signal (FitzHugh-Nagumo) carried from dot to dot along bonds:
+     * excite rises, spreads to bonded neighbours, and a slow recovery shuts it
+     * off, so pulses travel through a crystal as waves and, where a wave breaks,
+     * curl into spirals. Hot (crushed) dots are pushed past threshold and beat
+     * as pacemakers; arriving dots come in excited, and every dock that takes hold fires. Shown
+     * as travelling light.
+     */
+    final double[] excite = new double[MAX_DOTS];
+    private final double[] recovery = new double[MAX_DOTS];
+    static final double EXCITE_REST = -1.1994, RECOVERY_REST = -.6243;
+    double waveRate = 4, waveCoupling = .9, waveSlow = .08;
+
     /** Each lineage's mean heat (redness) and the pond's, read at each observation. */
     final double[] lineageHeat = new double[LINEAGES];
     private final double[] heatSum = new double[LINEAGES];
