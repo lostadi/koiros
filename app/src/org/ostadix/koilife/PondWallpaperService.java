@@ -82,6 +82,8 @@ public final class PondWallpaperService extends WallpaperService {
         private float tapDownX, tapDownY;
 
         @Override public void onCreate(SurfaceHolder holder) {
+            // The home layout reader listens only while Koiros is the wallpaper.
+            new Handler(Looper.getMainLooper()).postDelayed(HomeLayoutService::recheck, 1000);
             super.onCreate(holder);
             settings = new Settings(PondWallpaperService.this);
             power = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -295,6 +297,7 @@ public final class PondWallpaperService extends WallpaperService {
         @Override public void onDestroy() {
             remember();
             if (dayThread != null) dayThread.quitSafely();
+            new Handler(Looper.getMainLooper()).postDelayed(HomeLayoutService::recheck, 1000);
             destroyed = true; tapPointer = -1; cancel();
             settings.prefs.unregisterOnSharedPreferenceChangeListener(this);
             super.onDestroy();

@@ -3,6 +3,12 @@
  */
 package org.ostadix.koilife;
 
+import android.os.Build;
+import android.content.IntentFilter;
+import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.app.WallpaperManager;
+import android.app.WallpaperInfo;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Intent;
@@ -31,6 +37,10 @@ import android.view.accessibility.AccessibilityNodeInfo;
  *
  * <p>The launcher is read at most once every quarter second, and only after it
  * reports a change, so a still home screen costs nothing.
+ *
+ * <p>While Koiros is not the wallpaper (home or lock) the service asks for no
+ * events at all and forgets the layout, so it costs nothing; it listens again
+ * when Koiros becomes the wallpaper.
  */
 public final class HomeLayoutService extends AccessibilityService {
     private static final long SETTLE_MS = 250;
@@ -39,8 +49,48 @@ public final class HomeLayoutService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable scan = this::scan;
-    private boolean pending;
+    private boolean pending, listening = true;
+    private int eventTypes = -1;
     private String home;
+    private static HomeLayoutService running;
+    private final BroadcastReceiver wallpaperChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { applyListening(); }
+    };
+
+    /** The wallpaper engine started or stopped: check whether to listen. Main thread. */
+    static void recheck() { if (running != null) running.applyListening(); }
+
+    /** Whether Koiros is the live wallpaper on the home or lock screen. */
+    private boolean koirosIsWallpaper() {
+        try {
+            WallpaperManager manager = WallpaperManager.getInstance(this);
+            WallpaperInfo homeInfo = manager.getWallpaperInfo();
+            if (homeInfo != null && getPackageName().equals(homeInfo.getPackageName())) return true;
+            if (Build.VERSION.SDK_INT >= 34) {
+                WallpaperInfo lockInfo = manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK);
+                return lockInfo != null && getPackageName().equals(lockInfo.getPackageName());
+            }
+        } catch (RuntimeException e) {
+            return true;   // unknown: keep working rather than lose collisions
+        }
+        return false;
+    }
+
+    /** Events only while Koiros is the wallpaper; none, and no layout kept, otherwise. */
+    private void applyListening() {
+        boolean want = koirosIsWallpaper();
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        if (eventTypes < 0) eventTypes = info.eventTypes;
+        if (want == listening && info.eventTypes == (want ? eventTypes : 0)) return;
+        listening = want;
+        info.eventTypes = want ? eventTypes : 0;
+        if (home != null) info.packageNames = new String[] { home };
+        setServiceInfo(info);
+        if (want) request();
+        else { handler.removeCallbacks(scan); pending = false; HomeLayout.current = null; }
+        Log.i("KoiLife", "Home layout reader " + (want ? "listening (Koiros is the wallpaper)" : "idle (Koiros is not the wallpaper)"));
+    }
 
     private final Rect bounds = new Rect();
     private final int[] left = new int[MAX_ITEMS], top = new int[MAX_ITEMS];
@@ -58,11 +108,16 @@ public final class HomeLayoutService extends AccessibilityService {
             setServiceInfo(info);
         }
         Log.i("KoiLife", "Home layout reader connected; launcher=" + home);
-        request();
+        running = this;
+        IntentFilter changed = new IntentFilter(Intent.ACTION_WALLPAPER_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(wallpaperChanged, changed, Context.RECEIVER_EXPORTED);
+        else registerReceiver(wallpaperChanged, changed);
+        applyListening();
+        if (listening) request();
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null) return;
+        if (event == null || !listening) return;
         CharSequence from = event.getPackageName();
         if (home != null && (from == null || !home.contentEquals(from))) return;
         request();
@@ -71,6 +126,8 @@ public final class HomeLayoutService extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override public void onDestroy() {
+        if (running == this) running = null;
+        try { unregisterReceiver(wallpaperChanged); } catch (IllegalArgumentException ignored) { }
         handler.removeCallbacks(scan);
         HomeLayout.current = null;
         super.onDestroy();
