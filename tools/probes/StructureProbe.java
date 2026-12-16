@@ -12,7 +12,7 @@ public final class StructureProbe {
             d.setCharacter(.25);
             d.alignTorque = Double.parseDouble(System.getProperty("align", String.valueOf(d.alignTorque)));
             if (on == 0) { d.alignTorque = 0; d.dockAffinity = 0; d.dockHold = 1; d.tipGrowth = 0; d.waveCoupling = 0; }
-            double dt = .025; int steps = (int) (Double.parseDouble(System.getProperty("seconds", "600")) / dt), samples = 0;
+            double dt = Double.parseDouble(System.getProperty("dt", ".025")); int steps = (int) (Double.parseDouble(System.getProperty("seconds", "600")) / dt), samples = 0;
             double contact = 0; double order = 0, coh = 0, docked = 0, bridges = 0, excited = 0, chains = 0; long ns = 0;
             for (int s = 0; s < steps; s++) {
                 long t = System.nanoTime(); d.step(dt); ns += System.nanoTime() - t;

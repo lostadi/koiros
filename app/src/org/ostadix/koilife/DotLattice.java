@@ -830,7 +830,14 @@ public final class DotLattice {
         for (int k = 0; k < c * r; k++) cellStart[k + 1] += cellStart[k];
         System.arraycopy(cellStart, 0, cellCursor, 0, c * r);
         for (int i = 0; i < count; i++) cellItems[cellCursor[dotCell[i]]++] = i;
+        // Positions copied in cell order, four to a dot, so the pair scan reads
+        // memory in sequence instead of four arrays at scattered places.
+        for (int n = 0; n < count; n++) {
+            int i = cellItems[n], q = n * 4;
+            cellPos[q] = x[i]; cellPos[q + 1] = y[i]; cellPos[q + 2] = z1[i]; cellPos[q + 3] = z2[i];
+        }
     }
+    private final double[] cellPos = new double[MAX_DOTS * 4];
 
     /**
      * Short-range forces between every nearby pair, and the birth of new
@@ -847,23 +854,39 @@ public final class DotLattice {
                 int k = cy * cols + cx;
                 for (int s = cellStart[k], e = cellStart[k + 1]; s < e; s++) {
                     int i = cellItems[s];
-                    for (int t = s + 1; t < e; t++) interact(i, cellItems[t], dt);
-                    if (cx + 1 < cols) neighbours(i, k + 1, dt);
+                    // Mark i's bond partners once; each pair is visited once, so the
+                    // marks answer "already bonded?" exactly as a scan of i's bonds would.
+                    markStamp++;
+                    for (int b = 0, base = i * MAX_BONDS; b < degree[i]; b++) {
+                        int edge = adjacent[base + b];
+                        bondMark[edgeA[edge] == i ? edgeB[edge] : edgeA[edge]] = markStamp;
+                    }
+                    int q = s * 4;
+                    double ix = cellPos[q], iy = cellPos[q + 1], iu = cellPos[q + 2], iw = cellPos[q + 3];
+                    near(i, ix, iy, iu, iw, s + 1, e, dt);
+                    if (cx + 1 < cols) near(i, ix, iy, iu, iw, cellStart[k + 1], cellStart[k + 2], dt);
                     if (cy + 1 < rows) {
-                        if (cx > 0) neighbours(i, k + cols - 1, dt);
-                        neighbours(i, k + cols, dt);
-                        if (cx + 1 < cols) neighbours(i, k + cols + 1, dt);
+                        if (cx > 0) near(i, ix, iy, iu, iw, cellStart[k + cols - 1], cellStart[k + cols], dt);
+                        near(i, ix, iy, iu, iw, cellStart[k + cols], cellStart[k + cols + 1], dt);
+                        if (cx + 1 < cols) near(i, ix, iy, iu, iw, cellStart[k + cols + 1], cellStart[k + cols + 2], dt);
                     }
                 }
             }
         }
     }
 
-    private void neighbours(int i, int k, double dt) {
-        for (int s = cellStart[k], e = cellStart[k + 1]; s < e; s++) interact(i, cellItems[s], dt);
+    /** Dot i against the dots in cell-order slots [from, to): only those within reach go on to interact. */
+    private void near(int i, double ix, double iy, double iu, double iw, int from, int to, double dt) {
+        for (int s = from; s < to; s++) {
+            int q = s * 4;
+            double dx = cellPos[q] - ix, dy = cellPos[q + 1] - iy, du = cellPos[q + 2] - iu, dw = cellPos[q + 3] - iw;
+            if (dx * dx + dy * dy + du * du + dw * dw < maxReach2) interact(i, cellItems[s], dt);
+        }
     }
 
     private double maxReach2;
+    private final int[] bondMark = new int[MAX_DOTS];
+    private int markStamp;
 
     private void interact(int i, int j, double dt) {
         double dx = x[j] - x[i], dy = y[j] - y[i], du = z1[j] - z1[i], dw = z2[j] - z2[i];
@@ -875,7 +898,7 @@ public final class DotLattice {
         if (d2 >= reach * reach) return;
         double d = Math.sqrt(d2), nx, ny, nu, nw;
         if (d > 1e-9) { nx = dx / d; ny = dy / d; nu = du / d; nw = dw / d; } else { nx = 1; ny = 0; nu = 0; nw = 0; d = 1e-9; }
-        boolean bonded = bondedTo(i, j);
+        boolean bonded = bondMark[j] == markStamp;
         // Domains: neighbouring dots of different bodies with the same symmetry
         // turn their bodies toward a shared orientation.
         double aligned = 0;
@@ -1130,6 +1153,8 @@ public final class DotLattice {
 
             // Sensing the coarse density: gradients of the near and wide fields.
             double gx = (sx + originX) / FIELD_CELL + .5, gy = (sy + originY) / FIELD_CELL + .5;
+            // The near field at this dot, read once (value() has no side effects).
+            double nearHere = value(near, gx, gy);
             double nearX = gradient(near, gx, gy, true) * inverseReference;
             double nearY = gradient(near, gx, gy, false) * inverseReference;
             double wideX = gradient(wide, gx, gy, true) * inverseReference;
@@ -1140,12 +1165,12 @@ public final class DotLattice {
             double inStepY = (cosP[i] * gradient(nearCos, gx, gy, false) + sinP[i] * gradient(nearSin, gx, gy, false)) * inverseReference;
             // The local mean rhythm pulls this dot's rhythm (Kuramoto through the field).
             double localCos = value(nearCos, gx, gy), localSin = value(nearSin, gx, gy);
-            double localDensity = Math.max(.2 * referenceDensity, value(near, gx, gy));
+            double localDensity = Math.max(.2 * referenceDensity, nearHere);
             phase[i] += dt * rhythmExclusion[i] * fieldSync * (cosP[i] * localSin - sinP[i] * localCos) / localDensity;
             // Colour flows: toward the remembered hue, shifted by the hidden pattern
             // below and by how deep in a body the dot sits; along bonds; with the drift;
             // and the memory slowly learns what the dot became.
-            double depthInBody = clamp(value(near, gx, gy) / referenceDensity, 0, 1.5);
+            double depthInBody = clamp(nearHere / referenceDensity, 0, 1.5);
             double favouredHue = nativeHue[i] + colorPattern * patternAt(sx, sy) + colorDepth * (depthInBody - .8);
             // Pressure: crowding per bond. It heats the vertex, which glows red and
             // turns repulsive; heat cools as the pressure eases.
@@ -1176,7 +1201,7 @@ public final class DotLattice {
             double cling = (.4 + .6 * valence[i] / 6.0) * (1 - quorumLoosen * crowding[i]) * hunger * (1 - redDrift * redness[i]);
             // Plain gathering obeys the same exclusion for all dots, in step or not:
             // it fades as packing nears critical and pushes apart beyond it.
-            double packing = value(near, gx, gy) / referenceDensity;
+            double packing = nearHere / referenceDensity;
             double brake = clamp(1 - packing * packing * packing / (occupancyLimit * occupancyLimit * occupancyLimit), -1.5, 1);
             targetX += cling * (gather * brake * nearX + exclusion[i] * gatherInStep * inStepX);
             targetY += cling * (gather * brake * nearY + exclusion[i] * gatherInStep * inStepY);
@@ -1245,7 +1270,7 @@ public final class DotLattice {
             // A dot whose own neighbourhood is sparse (a shed fragment) climbs
             // toward the crowd it senses at long range instead of being pushed
             // from it; a dot inside a body keeps the bodies apart.
-            double sparse = clamp(1 - value(near, gx, gy) / (.5 * referenceDensity), 0, 1);
+            double sparse = clamp(1 - nearHere / (.5 * referenceDensity), 0, 1);
             double wideMagnitude = Math.sqrt(wideX * wideX + wideY * wideY);
             if (sparse > 0 && wideMagnitude > 1e-9) {
                 double toward = Math.min(1, wideMagnitude / .3) / wideMagnitude;
