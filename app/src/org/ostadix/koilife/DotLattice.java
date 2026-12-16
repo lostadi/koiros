@@ -164,6 +164,7 @@ public final class DotLattice {
     int arrivals, departures, edgeEntries, edgeExits;
     // The group now sliding in through an edge, a row at a time.
     private boolean emitting;
+    private double arrivalDue;
     private double emitX, emitY, emitDirX, emitDirY, emitSpeed, emitGap, emitClock;
     private double emitHue, emitPhase, emitDepth, emitHeading, emitSpin;
     private int emitRows, emitPerRow, emitRow, emitTotal, emitLineage, emitRecipe;
@@ -446,44 +447,151 @@ public final class DotLattice {
     public void setTargetCount(int dots) { targetCount = Math.max(0, Math.min(MAX_DOTS - 200, dots)); }
 
     /**
-     * A group arrives from beyond a random edge: a few to dozens of vertices of
-     * one random colour (and so one kind), as a thin stream or a broad band,
-     * tight or sparse, sliding in a row at a time at its own speed.
+     * A group arrives, chosen by what the pond lacks rather than by chance:
+     * through the edge beside the emptiest water, aimed at the emptiest region;
+     * of the lattice type least represented; in the colour the screen has least
+     * of (a lineage near that colour, or a new one); 24 dots plus a quarter of
+     * what the pond is short (up to 76); open, lacy recipes as a thin sparse stream and crystal
+     * recipes as a broad dense band; faster the emptier the pond; in step with
+     * the pond's mean rhythm, spinning against its net rotation when new.
      */
     private void arrive() {
         double halfW = width * .5, halfH = height * .5;
-        emitTotal = 6 + (int) (70 * rand() * rand());
-        emitPerRow = Math.min(emitTotal, rand() < .4 ? 1 + (int) (2 * rand()) : 3 + (int) (6 * rand()));
+        survey();
+        // Size by shortfall.
+        int deficit = Math.max(0, targetCount - count);
+        emitTotal = Math.max(24, Math.min(76, 24 + deficit / 4));
+        // Lattice type: the recipe whose valences best fill what is missing.
+        emitRecipe = leastRecipe();
+        double meanValence = 0;
+        for (int v : RECIPES[emitRecipe]) meanValence += v;
+        meanValence /= RECIPES[emitRecipe].length;
+        emitPerRow = Math.min(emitTotal, Math.max(1, Math.min(8, (int) Math.round((meanValence - 2) * 2) + 1)));
         emitRows = (emitTotal + emitPerRow - 1) / emitPerRow;
-        emitGap = spacing * (.75 + 1.2 * rand());
-        emitSpeed = .03 + .09 * Math.pow(rand(), 1.5);
-        // A random point along the edges, clear of the corners for the band's
-        // width, in the middle of the margin beyond the screen.
+        emitGap = spacing * clamp(1.95 - .3 * (meanValence - 2), .75, 1.95);
+        double fill = targetCount > 0 ? count / (double) targetCount : 1;
+        emitSpeed = .03 + .09 * clamp((1 - fill) / .3, 0, 1);
+        // Where: the edge cell with the least water beside it.
         double band = .5 * (emitPerRow - 1) * emitGap + spacing, out = .6 * frameMargin;
-        double along = rand() * 2 * (width + height), nx, ny;
-        if (along < width) { emitX = clear(along - halfW, halfW, band); emitY = -halfH - out; nx = 0; ny = 1; }
-        else if ((along -= width) < height) { emitX = halfW + out; emitY = clear(along - halfH, halfH, band); nx = -1; ny = 0; }
-        else if ((along -= height) < width) { emitX = clear(halfW - along, halfW, band); emitY = halfH + out; nx = 0; ny = -1; }
-        else { along -= width; emitX = -halfW - out; emitY = clear(halfH - along, halfH, band); nx = 1; ny = 0; }
-        double turn = (rand() - .5) * 1.2;
+        int best = -1; double bestScore = Double.MAX_VALUE;
+        int slots = 2 * (SURVEY_X + SURVEY_Y);
+        for (int n = 1; n <= slots; n++) {
+            int slot = (lastSlot + n) % slots;   // ties go round the rim, not to one corner
+            double score = edgeScore(slot);
+            if (score < bestScore) { bestScore = score; best = slot; }
+        }
+        lastSlot = best;
+        int edgeSide = best < SURVEY_X ? 0 : best < SURVEY_X + SURVEY_Y ? 1 : best < 2 * SURVEY_X + SURVEY_Y ? 2 : 3;
+        double cellW = width / SURVEY_X, cellH = height / SURVEY_Y, nx, ny;
+        if (best < SURVEY_X) { emitX = clear(-halfW + (best + .5) * cellW, halfW, band); emitY = -halfH - out; nx = 0; ny = 1; }
+        else if ((best -= SURVEY_X) < SURVEY_Y) { emitX = halfW + out; emitY = clear(-halfH + (best + .5) * cellH, halfH, band); nx = -1; ny = 0; }
+        else if ((best -= SURVEY_Y) < SURVEY_X) { emitX = clear(halfW - (best + .5) * cellW, halfW, band); emitY = halfH + out; nx = 0; ny = -1; }
+        else { best -= SURVEY_X; emitX = -halfW - out; emitY = clear(halfH - (best + .5) * cellH, halfH, band); nx = 1; ny = 0; }
+        // Aim toward the emptiest region, within 0.6 radians of straight in.
+        double turn = clamp(Math.atan2(nx * (emptyY - emitY) - ny * (emptyX - emitX), nx * (emptyX - emitX) + ny * (emptyY - emitY)), -.6, .6);
         emitDirX = nx * Math.cos(turn) - ny * Math.sin(turn);
         emitDirY = nx * Math.sin(turn) + ny * Math.cos(turn);
-        emitLineage = (int) (rand() * LINEAGES) % LINEAGES;
-        emitRecipe = (int) (rand() * RECIPES.length) % RECIPES.length;
-        emitPhase = rand() * 2 * Math.PI; emitDepth = .4 + .6 * rand();
-        emitHeading = Math.atan2(emitDirY, emitDirX);
-        // A lineage not yet in the pond gets its own spin, rhythm and colour;
-        // a group of a known lineage comes in near that lineage's colour.
-        if (lineageSpin[emitLineage] == 0) {
-            lineageSpin[emitLineage] = (rand() < .5 ? 1 : -1) * (.65 + .35 * rand());
-            lineageHue[emitLineage] = rand() * 360;
-            lineageHueRate[emitLineage] = .7 + .6 * rand();
+        // Colour: the gap in the screen's hues; its lineage is the nearest in colour,
+        // or a new one if none is within 30 degrees.
+        emitHue = gapHue;
+        int nearest = -1, unused = -1; double nearestArc = 30;
+        for (int l = 0; l < LINEAGES; l++) {
+            if (lineageSpin[l] == 0) { if (unused < 0) unused = l; continue; }
+            double a = Math.abs(arc(lineageHue[l] - gapHue));
+            if (a < nearestArc) { nearestArc = a; nearest = l; }
         }
-        if (lineageOmega[emitLineage] < .5 * frequency) lineageOmega[emitLineage] = frequency * (1 + frequencySpread * (2 * rand() - 1));
-        emitHue = wrapDegrees(lineageHue[emitLineage] + 80 * (rand() - .5));
+        if (nearest < 0 && unused < 0) {
+            // Every lineage is in use and none near the gap: the smallest takes it.
+            for (int l = 0; l < LINEAGES; l++) if (nearest < 0 || lineageCount[l] < lineageCount[nearest]) nearest = l;
+        }
+        emitLineage = nearest >= 0 ? nearest : unused;
+        if (lineageSpin[emitLineage] == 0) {
+            lineageSpin[emitLineage] = (netSpin > 0 ? -1 : 1) * .8;
+            lineageHue[emitLineage] = gapHue;
+            lineageHueRate[emitLineage] = .7 + .6 * emitLineage / (LINEAGES - 1.0);
+        }
+        if (lineageOmega[emitLineage] < .5 * frequency) lineageOmega[emitLineage] = frequency;
+        emitPhase = meanPhase; emitDepth = clamp(1.4 - meanDepth, .4, 1);
+        emitHeading = Math.atan2(emitDirY, emitDirX);
         emitSpin = lineageSpin[emitLineage];
         emitRow = 0; emitClock = 0; emitting = true;
         arrivals++;
+        lastArrivalEdge = edgeSide;
+    }
+    int lastArrivalEdge;
+
+    // ---- What the pond is like, read when a group is due ----
+    private static final int SURVEY_X = 6, SURVEY_Y = 12, HUE_BINS = 24;
+    private final int[] surveyCells = new int[SURVEY_X * SURVEY_Y], lineageCount = new int[LINEAGES];
+    private final double[] hueBins = new double[HUE_BINS], valenceShare = new double[7];
+    private double emptyX, emptyY, gapHue, meanPhase, meanDepth = .7, netSpin;
+    private int lastSlot;
+
+    private void survey() {
+        Arrays.fill(surveyCells, 0); Arrays.fill(lineageCount, 0);
+        Arrays.fill(hueBins, 0); Arrays.fill(valenceShare, 0);
+        double halfW = width * .5, halfH = height * .5, c = 0, sn = 0, depthSum = 0, spinSum = 0;
+        for (int i = 0; i < count; i++) {
+            int gx = (int) ((px[i] + halfW) / width * SURVEY_X), gy = (int) ((py[i] + halfH) / height * SURVEY_Y);
+            if (gx >= 0 && gx < SURVEY_X && gy >= 0 && gy < SURVEY_Y) surveyCells[gy * SURVEY_X + gx]++;
+            lineageCount[lineage[i]]++;
+            hueBins[Math.floorMod((int) Math.floor(hue[i] / (360.0 / HUE_BINS)), HUE_BINS)]++;
+            valenceShare[clampInt(baseValence[i], 0, 6)]++;
+            c += Math.cos(phase[i]); sn += Math.sin(phase[i]);
+            depthSum += depth[i]; spinSum += spin[i];
+        }
+        int n = Math.max(1, count);
+        for (int v = 0; v < 7; v++) valenceShare[v] /= n;
+        meanPhase = Math.atan2(sn, c); meanDepth = count > 0 ? depthSum / n : .7; netSpin = spinSum;
+        // The emptiest cell (nearest the middle among equals).
+        int empty = 0; double emptyBest = Double.MAX_VALUE;
+        for (int k = 0; k < surveyCells.length; k++) {
+            double cx = ((k % SURVEY_X) + .5) / SURVEY_X - .5, cy = ((k / SURVEY_X) + .5) / SURVEY_Y - .5;
+            double score = surveyCells[k] + .01 * (cx * cx + cy * cy);
+            if (score < emptyBest) { emptyBest = score; empty = k; }
+        }
+        emptyX = -halfW + ((empty % SURVEY_X) + .5) * width / SURVEY_X;
+        emptyY = -halfH + ((empty / SURVEY_X) + .5) * height / SURVEY_Y;
+        // The hue gap: the least-shown colour, smoothed with its neighbours.
+        int gap = 0; double gapBest = Double.MAX_VALUE;
+        for (int b = 0; b < HUE_BINS; b++) {
+            double v = hueBins[(b + HUE_BINS - 1) % HUE_BINS] + 2 * hueBins[b] + hueBins[(b + 1) % HUE_BINS];
+            if (v < gapBest) { gapBest = v; gap = b; }
+        }
+        gapHue = wrapDegrees((gap + .5) * 360.0 / HUE_BINS);
+    }
+
+    /** An edge slot's crowding: its own survey cell plus half the next one inward. */
+    private double edgeScore(int slot) {
+        int gx, gy, ix, iy;
+        if (slot < SURVEY_X) { gx = slot; gy = 0; ix = gx; iy = 1; }
+        else if ((slot -= SURVEY_X) < SURVEY_Y) { gx = SURVEY_X - 1; gy = slot; ix = gx - 1; iy = gy; }
+        else if ((slot -= SURVEY_Y) < SURVEY_X) { gx = SURVEY_X - 1 - slot; gy = SURVEY_Y - 1; ix = gx; iy = gy - 1; }
+        else { slot -= SURVEY_X; gx = 0; gy = SURVEY_Y - 1 - slot; ix = 1; iy = gy; }
+        return surveyCells[gy * SURVEY_X + gx] + .5 * surveyCells[iy * SURVEY_X + ix];
+    }
+
+    /** The recipe whose valences best make up what the pond's mix lacks against the average recipe. */
+    private int leastRecipe() {
+        double[] want = recipeAverage();
+        int best = 0; double bestScore = -Double.MAX_VALUE;
+        for (int r = 0; r < RECIPES.length; r++) {
+            double score = 0;
+            for (int v : RECIPES[r]) score += (want[v] - valenceShare[v]) / RECIPES[r].length;
+            if (r == emitRecipe) score -= 1e-6;   // among equals, not the same twice running
+            if (score > bestScore) { bestScore = score; best = r; }
+        }
+        return best;
+    }
+
+    private static double[] recipeShare;
+    private static double[] recipeAverage() {
+        if (recipeShare == null) {
+            double[] share = new double[7];
+            for (int[] r : RECIPES) for (int v : r) share[v] += 1.0 / (r.length * RECIPES.length);
+            recipeShare = share;
+        }
+        return recipeShare;
     }
 
     /** The shore's pull at a signed distance beyond the edge (positive pulls inward). */
@@ -590,6 +698,17 @@ public final class DotLattice {
     /** Multiplies the long-range push; below one, bodies crowd and fuse more. */
     public void setClimate(double value) { climate = clamp(value, 0, 3); }
     /** Every dot's colour, and so its kind, drifts by this many degrees per pond second. */
+    /**
+     * Character, from crystalline (0) to organic (1). Organic is the pond as it
+     * was: bonds breathe with each dot's rhythm, dots stroke, wander and swirl,
+     * and packed crowds push out. Toward crystalline the breathing, strokes and
+     * wander fade, the swirl and the crowd push weaken, and bonds hold their
+     * angles and lengths harder, so lattices keep their geometry and move as
+     * rigid pieces. At 1 every term is exactly as before.
+     */
+    double character = 1;
+    public void setCharacter(double value) { character = finite(value) ? clamp(value, 0, 1) : 1; }
+
     public void setHueDrift(double degreesPerPondSecond) { hueDrift = finite(degreesPerPondSecond) ? degreesPerPondSecond : 0; }
 
     // ------------------------------------------------------------------ step
@@ -598,17 +717,21 @@ public final class DotLattice {
         if (!(dt > 0) || !finite(dt) || count == 0) return;
         dt = Math.min(dt, .12);
         time += dt;
-        double tau = rhythmWander / rewire, sigma = frequency * frequencySpread;
+        double tau = rhythmWander / rewire;
         for (int l = 0; l < LINEAGES; l++) {
             lineageHue[l] = wrapDegrees(lineageHue[l] + dt * hueDrift * lineageHueRate[l]);
-            lineageOmega[l] += -(lineageOmega[l] - frequency) * dt / tau
-                + sigma * Math.sqrt(2 * dt / tau) * (rand() - .5) * 3.4641016151377544;
+            // Each lineage's rhythm follows its own state, not chance: a lineage
+            // hotter (more crushed) than the pond quickens, a cooler one slows, so
+            // crowded kinds fall out of step with the rest, their bonds fray and
+            // they spread out; as they cool their rhythm settles back.
+            double target = frequency * (1 + frequencySpread * clamp((lineageHeat[l] - pondHeat) * 4, -1, 1));
+            lineageOmega[l] += -(lineageOmega[l] - target) * dt / tau;
         }
         // The hidden room opens gradually; the projection swings slowly through it.
         double opening = clamp(time / Math.max(1e-6, openSeconds), 0, 1);
         extentNow = hiddenExtent * opening;
-        angleA = projectionSwing * opening * Math.sin(2 * Math.PI * time / 61 + swingPhaseA);
-        angleB = projectionSwing * opening * Math.sin(2 * Math.PI * time / 89 + swingPhaseB);
+        angleA = projectionSwing * character * opening * Math.sin(2 * Math.PI * time / 61 + swingPhaseA);
+        angleB = projectionSwing * character * opening * Math.sin(2 * Math.PI * time / 89 + swingPhaseB);
         cosA = Math.cos(angleA); sinA = Math.sin(angleA); cosB = Math.cos(angleB); sinB = Math.sin(angleB);
         originX = width * .5 + frameMargin; originY = height * .5 + frameMargin;
         // The pond keeps its level. Groups come in from beyond the frame, more often
@@ -620,8 +743,11 @@ public final class DotLattice {
         departLine = frameMargin * (.97 - .4 * Math.min(1, 1 - frameHold));
         entryKeep = Math.exp(-dt / entryFade);
         if (targetCount > 0 && !emitting && fill < 1.04 && count < MAX_DOTS - 100) {
+            // The shortfall accumulates (faster the emptier the pond); each whole
+            // unit brings a group. Same average rate as before, but no dice.
             double rate = arrivalBase + arrivalRate * clamp((1 - fill) / .1, 0, 3);
-            if (rand() < rate * dt) arrive();
+            arrivalDue = Math.min(1.5, arrivalDue + rate * dt);
+            if (arrivalDue >= 1) { arrivalDue -= 1; arrive(); }
         }
         if (emitting) emitGroup(dt);
         for (int i = 0; i < count; i++) {
@@ -795,9 +921,9 @@ public final class DotLattice {
             if (d > 1e-9) {
                 double nx = dx / d, ny = dy / d, nu = du / d, nw = dw / d;
                 double breath = .5 * (geneBreath[a] + geneBreath[b]);
-                double rest = spacing * .5 * (geneSpacing[a] + geneSpacing[b]) * (1 + breath * .5 * (cosP[a] + cosP[b]));
+                double rest = spacing * .5 * (geneSpacing[a] + geneSpacing[b]) * (1 + character * breath * .5 * (cosP[a] + cosP[b]));
                 double closing = (vx[b] - vx[a]) * nx + (vy[b] - vy[a]) * ny + (vz1[b] - vz1[a]) * nu + (vz2[b] - vz2[a]) * nw;
-                double f = s * (bondStiffness * (d - rest) + bondDamping * closing);
+                double f = s * (bondStiffness * (d - rest) + bondDamping * (1 + (1 - character)) * closing);
                 fx[a] += f * nx; fy[a] += f * ny; fz1[a] += f * nu; fz2[a] += f * nw;
                 fx[b] -= f * nx; fy[b] -= f * ny; fz1[b] -= f * nu; fz2[b] -= f * nw;
             }
@@ -826,7 +952,7 @@ public final class DotLattice {
         armW = new double[MAX_BONDS], armL = new double[MAX_BONDS];
 
     private void bend() {
-        double k = bendStiffness;
+        double k = bendStiffness * (1 + 2 * (1 - character));
         for (int i = 0; i < count; i++) {
             int n = degree[i], base = i * MAX_BONDS;
             if (n < 2) continue;
@@ -918,7 +1044,7 @@ public final class DotLattice {
             // The spin a dot remembers follows what its body does, and its lineage.
             nativeSpin[i] += dt * (hueLearning * (spin[i] - nativeSpin[i]) + (lineageSpin[lineage[i]] - nativeSpin[i]) / 40);
             depth[i] += dt * (depthDiffusion * depthSum[i] * norm + depthMemory * (nativeDepth[i] - depth[i]));
-            heading[i] += dt * alignment * headSum[i] * norm + wander * Math.sqrt(dt) * (rand() - .5) * 2;
+            heading[i] += dt * alignment * headSum[i] * norm + wander * character * character * Math.sqrt(dt) * (rand() - .5) * 2;
             // Near or beyond an edge: the inward direction, weighted by closeness
             // (one at wallZone inside the edge, and more beyond it).
             double inX = 0, inY = 0;
@@ -972,8 +1098,9 @@ public final class DotLattice {
             // Swirl: circle the density it senses, in the direction of its spin.
             if (nearMagnitude > 1e-9) {
                 double sense = Math.min(1, nearMagnitude / swirlGradient) / nearMagnitude;
-                targetX += -nearY * sense * swirl * spin[i] * mood;
-                targetY += nearX * sense * swirl * spin[i] * mood;
+                double turning = swirl * (1 - .6 * (1 - character));
+                targetX += -nearY * sense * turning * spin[i] * mood;
+                targetY += nearX * sense * turning * spin[i] * mood;
             }
             // Gather toward the density it senses, and harder toward dots in step.
             // Dots that hold more bonds gather harder, so dense cores sort inward
@@ -991,8 +1118,9 @@ public final class DotLattice {
             if (exclusion[i] < 0) {
                 double ox = (cosP[i] * gradient(wideCos, gx, gy, true) + sinP[i] * gradient(wideSin, gx, gy, true)) * inverseReference;
                 double oy = (cosP[i] * gradient(wideCos, gx, gy, false) + sinP[i] * gradient(wideSin, gx, gy, false)) * inverseReference;
-                targetX += degeneracyPressure * exclusion[i] * ox;
-                targetY += degeneracyPressure * exclusion[i] * oy;
+                double push = degeneracyPressure * (1 - .7 * (1 - character));
+                targetX += push * exclusion[i] * ox;
+                targetY += push * exclusion[i] * oy;
             }
             // Eased in from the edges (less when the pond is over-full), and an
             // arriving group's fading drive.
@@ -1006,13 +1134,13 @@ public final class DotLattice {
             if (nearMagnitude > 1e-9) {
                 double inward = Math.min(1, nearMagnitude / swirlGradient) / nearMagnitude;
                 double rx = nearX * inward, ry = nearY * inward;
-                double stroke = cosP[i] * strokePulse, turn = sinP[i] * strokeTwist * spin[i];
+                double stroke = cosP[i] * strokePulse * character, turn = sinP[i] * strokeTwist * character * spin[i];
                 targetX += stroke * rx - turn * ry;
                 targetY += stroke * ry + turn * rx;
             }
             double orbitAngle = phase[i] + heading[i];
-            targetX += strokeOrbit * Math.cos(orbitAngle);
-            targetY += strokeOrbit * Math.sin(orbitAngle);
+            targetX += strokeOrbit * character * Math.cos(orbitAngle);
+            targetY += strokeOrbit * character * Math.sin(orbitAngle);
             // Swim along its heading.
             targetX += swim * geneSwim[i] * mood * cosH[i];
             targetY += swim * geneSwim[i] * mood * sinH[i];
@@ -1246,7 +1374,18 @@ public final class DotLattice {
      * is a fusion; an earlier body now spread over two groups has divided.
      * Watching changes nothing about the dots.
      */
+    /** Each lineage's mean heat (redness) and the pond's, read at each observation. */
+    final double[] lineageHeat = new double[LINEAGES];
+    private final double[] heatSum = new double[LINEAGES];
+    private final int[] heatCount = new int[LINEAGES];
+    double pondHeat;
+
     void observe() {
+        Arrays.fill(heatSum, 0); Arrays.fill(heatCount, 0);
+        double all = 0;
+        for (int i = 0; i < count; i++) { heatSum[lineage[i]] += redness[i]; heatCount[lineage[i]]++; all += redness[i]; }
+        pondHeat = count > 0 ? all / count : 0;
+        for (int l = 0; l < LINEAGES; l++) lineageHeat[l] = heatCount[l] > 0 ? heatSum[l] / heatCount[l] : pondHeat;
         for (int i = 0; i < count; i++) { parent[i] = i; componentSize[i] = 0; }
         // Count grown bonds between different earlier bodies; a few threads do not fuse them.
         linkTouched = 0;

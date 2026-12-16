@@ -100,7 +100,8 @@ public final class PondDynamics {
     private double radius = 0.24;
     private double targetRadius = 0.24;
     private double accumulator;
-    private double untilCountChange;
+    private double untilCountChange;   // kept only so seeded layouts draw as in earlier releases
+    private double countUrge;
     // A person's touch and return: zero strength leaves the pond untouched.
     private double attentionX, attentionY, attentionStrength;
     private double gatherX, gatherY, gatherStrength;
@@ -263,14 +264,24 @@ public final class PondDynamics {
 
     private void step(double[][] drive) {
         if (varying && maxCount > 1) {
-            untilCountChange -= STEP;
-            if (untilCountChange <= 0.0) {
-                // Select a different target, including both range endpoints.
-                int next = 1 + random.nextInt(maxCount - 1);
-                if (next >= targetCount) next++;
-                targetCount = next;
-                untilCountChange += nextInterval();
+            // The count follows the pond, not a timer. While the forms cling
+            // together (a large share of pairs touching or fused) the pond draws
+            // another in; while they scatter, one leaves. Fewer forms fuse more and
+            // more forms spread out, so the count settles where encounters balance
+            // and moves as forms meet and part. A full urge adds a form, an empty
+            // one lets one go, and either resets it, so the count cannot flicker.
+            int shown = Math.min(targetCount, MAX_CREATURES), touching = 0;
+            for (int i = 0; i < shown; i++) {
+                for (int j = i + 1; j < shown; j++) {
+                    double dx = x[j] - x[i], dy = y[j] - y[i];
+                    double reach = 1.15 * contactDistance(i, j);
+                    if (dx * dx + dy * dy < reach * reach) touching++;
+                }
             }
+            double together = shown > 1 ? touching / (shown * (shown - 1) / 2.0) : 1;
+            countUrge = clamp(countUrge + STEP * (together - 0.45) / 1.5, -1, 1);
+            if (countUrge >= 1 && targetCount < maxCount) { targetCount++; countUrge = 0; }
+            else if (countUrge <= -1 && targetCount > 1) { targetCount--; countUrge = 0; }
         }
         radius += (targetRadius - radius) * (STEP / 0.7);
         double collectiveZ = 0, collectiveMass = 0;

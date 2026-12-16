@@ -51,6 +51,8 @@ final class Settings {
     boolean lifeGlow() { return prefs.getBoolean("life_glow", false); }
     /** New in 4.1: the lattices leave a fading trace of their colours as they move. Off unless chosen. */
     boolean afterburn() { return prefs.getBoolean("afterburn", false); }
+    /** New in 4.6: crystalline (0) to organic (1); default mostly crystalline, as Lee chose. */
+    double character() { return Math.max(0, Math.min(100, prefs.getInt("character", 25))) / 100.0; }
     boolean autoReseed() { return prefs.getBoolean("auto_reseed", true); }
     void newSeed() { prefs.edit().putLong("seed", new SecureRandom().nextLong()).apply(); }
     void configure(Pond renderer) {
@@ -60,5 +62,6 @@ final class Settings {
         renderer.setTouchRipplesEnabled(touchRipples());
         renderer.setLifeVisible(lifeGlow());
         renderer.setAfterburn(afterburn());
+        renderer.setCharacter(character());
     }
 }

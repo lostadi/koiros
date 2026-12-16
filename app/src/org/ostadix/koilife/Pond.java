@@ -26,6 +26,8 @@ interface Pond {
     default void setLifeVisible(boolean visible) { }
     /** Whether moving forms leave a fading trace of their colours, where the model can. */
     default void setAfterburn(boolean on) { }
+    /** Crystalline (0) to organic (1), where the model has the choice. */
+    default void setCharacter(double organic) { }
     /** The home screen's apps as solid shapes, or null. Forms that do not collide ignore it. */
     default void setHome(HomeLayout layout, double shiftPx) { }
     /** Adds the colours now drawn to the follower: on-screen hues and how much of each shows. */

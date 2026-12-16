@@ -220,6 +220,9 @@ public final class LatticeRenderer implements Pond {
         // Shape evolution sets how quickly lattices rebuild and rhythms wander.
         dots.setRewire(formSpeed / .12);
     }
+    /** Crystalline (0) to organic (1): also how much dots swell and glow on the beat, and how much the climate breathes. */
+    private double character = 1;
+    @Override public void setCharacter(double organic) { dots.setCharacter(organic); character = dots.character; }
     @Override public void configurePopulation(int count, boolean vary, boolean collisions, boolean merging) {
         requestedCount = Math.max(1, Math.min(LINEAGES, count));
         varying = vary;
@@ -494,7 +497,7 @@ public final class LatticeRenderer implements Pond {
             attention < .02 ? 0 : attention * (.55 + .45 * affection));
         dots.setGathering((gatherU - .5) * unitsW, (gatherV - .5) * unitsH, gathering < .02 ? 0 : gathering);
         dots.setLiveliness(liveliness);
-        dots.setClimate(varying ? climate : 1);
+        dots.setClimate(varying ? 1 + (climate - 1) * character : 1);
         // A touch or a welcome lifts the pond's own pace by at most 1.8x; with
         // the lattice's own 1.5x, that is at most 2.7x the chosen Drift.
         double pondDelta = elapsed * motionSpeed * PACE * (1 + .8 * engagement);
@@ -613,9 +616,9 @@ public final class LatticeRenderer implements Pond {
             // body in step swells and brightens as one on every beat.
             double beat = .5 + .5 * Math.cos(drawPhase[i]);
             double near = bounded((nearness - .4) / .7, 0, 1);
-            dotSize[i] = (float) (stroke * (.8 + .62 * near) * (1 + .18 * beat) * (1 + .3 * heat));
-            dotLight[i] = (float) ((.86 + .14 * near) * (.86 + .14 * beat));
-            dotGlow[i] = glow ? (float) Math.max(beat * beat * beat * beat, heat * heat) : 0;
+            dotSize[i] = (float) (stroke * (.8 + .62 * near) * (1 + .18 * character * beat) * (1 + .3 * heat));
+            dotLight[i] = (float) ((.86 + .14 * near) * (1 - .14 * character * (1 - beat)));
+            dotGlow[i] = glow ? (float) Math.max(character * beat * beat * beat * beat, heat * heat) : 0;
             int layer = (int) (near * (LAYERS - 1) + .5);
             dotLayer[i] = layer;
             layerCounts[layer]++;

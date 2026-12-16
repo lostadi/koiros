@@ -65,14 +65,20 @@ public final class PondDynamicsTest {
         int target = pond.getTargetCount();
         int changes = 0;
         boolean sawPartial = false;
-        for (int tick = 0; tick < 90 * 30; tick++) {
+        for (int tick = 0; tick < 300 * 30; tick++) {
             pond.advance(1.0 / 30.0, 1, 2, null);
             int current = pond.getTargetCount();
             require(current >= 1 && current <= 9, "Variable count outside selected range");
-            if (current != target) { changes++; target = current; }
+            if (current != target) {
+                require(Math.abs(current - target) == 1, "Count jumped instead of following the pond one form at a time");
+                changes++; target = current;
+            }
             for (int i = 0; i < 9; i++) if (pond.getOpacity(i) > 0.05 && pond.getOpacity(i) < 0.95) sawPartial = true;
         }
-        require(changes >= 6 && changes <= 12, "Automatic count did not change at a visible, gradual cadence");
+        // 4.6: the count follows how the forms meet and part, not a timer, so it
+        // changes a few times a minute (with steady spells while encounters balance)
+        // and never faster than its urge can refill.
+        require(changes >= 6 && changes <= 100, "Automatic count did not change at a visible, gradual cadence: " + changes);
         require(sawPartial, "Automatic count transition had no partial opacity");
         pond.configure(0, true, true);
         require(pond.getMaxCount() == 1 && pond.getTargetCount() == 1, "Minimum count clamp");

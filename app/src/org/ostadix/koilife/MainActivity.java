@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
         addSpeedControl(controls, "Drift", "motion_speed", settings.motionSpeed());
         addSpeedControl(controls, "Shape evolution", "form_speed", settings.formSpeed());
         addSpeedControl(controls, "Color drift", "color_speed", settings.colorSpeed());
+        addCharacterControl(controls);
         addPopulationControls(controls);
         addCompanionControls(controls);
         controls.addView(text("LIFE EVOLUTION SPEED", 11, MUTED));
@@ -137,6 +138,29 @@ public final class MainActivity extends Activity {
         int panelHeight = Math.min(dp(365), (int)(getResources().getDisplayMetrics().heightPixels * .49));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, panelHeight));
         setContentView(root);
+    }
+    /** Lattice character: crystalline (rigid, geometric) to organic (breathing, stroking, wandering). */
+    private void addCharacterControl(LinearLayout controls) {
+        int value = (int) Math.round(settings.character() * 100);
+        TextView label = text(characterLabel(value), 14, TEXT);
+        label.setPadding(0, dp(8), 0, 0);
+        controls.addView(label);
+        SeekBar slider = new SeekBar(this);
+        slider.setMin(0); slider.setMax(100); slider.setProgress(value);
+        slider.setContentDescription(characterLabel(value));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                label.setText(characterLabel(progress));
+                view.setContentDescription(characterLabel(progress));
+                if (fromUser) settings.prefs.edit().putInt("character", progress).apply();
+            }
+            public void onStartTrackingTouch(SeekBar view) { }
+            public void onStopTrackingTouch(SeekBar view) { }
+        });
+        controls.addView(slider, new LinearLayout.LayoutParams(-1, dp(48)));
+    }
+    private static String characterLabel(int percent) {
+        return "Character · " + (percent <= 15 ? "crystalline" : percent >= 85 ? "organic" : "crystalline " + (100 - percent) + "% · organic " + percent + "%");
     }
     private void addSpeedControl(LinearLayout controls, String title, String key, double speed) {
         TextView valueLabel = text(speedLabel(title, (int) Math.round(speed * 100)), 14, TEXT);
