@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.7.2 — No work while Koiros is not the wallpaper
+
+- **Idle when hidden.** The home layout reader (accessibility service) no longer receives launcher changes while another wallpaper is set on the home or lock screen; it drops the layout and listens again when Koiros comes back. With a static wallpaper the Koiros process went from about 45 to 1 CPU tick per minute.
+
+## 4.7.1 — A cheaper pair scan, identical output
+
+- Bond partners are marked once per dot, positions are read in cell order, and the near field is read once per dot. Same state hash after a fixed run on the JVM and on the phone; about 3% faster per step on the phone.
+
+## 4.7 — Emergent structure: docking, domains, filaments, waves
+
+- **Domains.** Each dot reads the orientation of its bonds (chains, honeycomb, square, crystal); bodies turn toward the orientation of the bodies they touch, and seams between them dim.
+- **Docking.** Rims of different bodies join more readily where their lattices line up, and those bonds hold three times longer, so bodies build into frameworks.
+- **Filaments.** A chain's free tip grows outward and bridges to other bodies.
+- **Waves.** An excitable signal travels along bonds, fired by hot dots, arriving groups and new docks, and is drawn as travelling light.
+
+## 4.6 — Rules follow behaviour, not chance; Character
+
+- **Arrivals answer what the pond lacks**: the edge beside the emptiest water, the recipe that best fills the mix, the colour shown least. Lineage rhythm follows heat instead of a random walk, and the koi count follows encounters instead of a timer.
+- **Character** (Settings, default 25% organic) runs from crystalline to organic, scaling breathing, strokes, wander, swirl and the drawn beat. At 100% everything is as before.
+- The Koiros keyboard's glow is seen through an old LCD screen's matrix of square dots.
+
 ## 4.5 — Talks to Koiros Home
 
 - **Dots flow around Koiros Home's words.** Koiros Home, a retro text launcher (org.ostadix.home), tells the wallpaper where its clock, apps and command bar sit, and the Emergent lattice's dots keep out of them, without the accessibility service. While it does, the accessibility reader leaves the shapes alone; it reads again once the wallpaper has been hidden. The Classic model is unchanged.
