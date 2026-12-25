@@ -34,10 +34,22 @@ final class Settings {
     boolean knowMyDay() { return prefs.getBoolean("know_my_day", true); }
     boolean field() { return prefs.getBoolean("field", false); }
     /** New in 3.0: dots that obey their own equations; "classic" keeps the original forms. */
-    boolean lattice() { return !"classic".equals(prefs.getString("model", "lattice")); }
-    Pond createPond(long seed) { return lattice() ? new LatticeRenderer(seed) : new KoiRenderer(seed); }
+    /** New in 4.8: "life" draws only the Game of Life, no lattice. */
+    String model() { return ModelChoice.of(prefs.getString("model", ModelChoice.LATTICE)); }
+    boolean lattice() { return ModelChoice.LATTICE.equals(model()); }
+    boolean classic() { return ModelChoice.CLASSIC.equals(model()); }
+    boolean life() { return ModelChoice.LIFE.equals(model()); }
+    /** New in 4.8: the Life model's style: soft glow (default), crisp cells, or round dots. */
+    String lifeStyle() {
+        String s = prefs.getString("life_style", "glow");
+        return "cells".equals(s) || "dots".equals(s) ? s : "glow";
+    }
+    Pond createPond(long seed) {
+        if (life()) return new LifeRenderer(seed);
+        return classic() ? new KoiRenderer(seed) : new LatticeRenderer(seed);
+    }
     /** True when the pond's model differs from the saved choice. */
-    boolean modelChanged(Pond pond) { return (pond instanceof LatticeRenderer) != lattice(); }
+    boolean modelChanged(Pond pond) { return !ModelChoice.ofClassName(pond.getClass().getSimpleName()).equals(model()); }
     /** New in 3.2: dots collide with the apps on the home screen (needs the layout reader enabled). */
     boolean homeCollisions() { return prefs.getBoolean("home_collisions", true); }
     /** New in 3.3: the phone's theme follows the pond's colours (when Koiros may set it). */
@@ -63,5 +75,6 @@ final class Settings {
         renderer.setLifeVisible(lifeGlow());
         renderer.setAfterburn(afterburn());
         renderer.setCharacter(character());
+        renderer.setLifeStyle(lifeStyle());
     }
 }

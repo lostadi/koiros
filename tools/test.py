@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "org.ostadix.koilife"
 MODELS = ("Companion", "CoupledChaos", "DotLattice", "DoubleTap", "KeyColours", "KeyLife", "SpellFix", "WordSuggest", "FrameBudget", "HomeCollider", "HomeLayout", "KoiForms", "ThemeFollower", "LifeField", "PageDrift",
-          "PondDynamics", "TouchRipples", "WorldTint", "LifeWorld")
+          "PondDynamics", "TouchRipples", "WorldTint", "LifeWorld", "ModelChoice")
 
 
 def java_tool(name: str) -> str:

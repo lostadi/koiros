@@ -312,7 +312,7 @@ public final class PondWallpaperService extends WallpaperService {
                 renderer = settings.createPond(seed);
                 renderer.setAffection(kept); renderer.setMood(mood);
                 resetTiming();
-                Log.i("KoiLife", "Model=" + (settings.lattice() ? "lattice" : "classic"));
+                Log.i("KoiLife", "Model=" + settings.model());
             } else if (settings.seed() != seed) {
                 seed = settings.seed(); renderer.reseed(seed); resetTiming();
             }
@@ -556,7 +556,7 @@ public final class PondWallpaperService extends WallpaperService {
                         settings.count(), settings.field(), powerSave ? "saver" : sleepy ? "sleepy" : idle ? "idle" : "active",
                         requestedRate, renderer.getMergeCount(), renderer.getDivideCount(),
                         renderer.getMergedBodyCount(), renderer.getLiveliness(), renderer.getAffection(),
-                        renderer instanceof LatticeRenderer ? "lattice" : "classic"));
+                        ModelChoice.ofClassName(renderer.getClass().getSimpleName())));
                     resetWindow();
                 }
             }

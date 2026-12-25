@@ -32,7 +32,7 @@ moment—a name for forms unfolding in their own time.
 
 ## Install and make it yours
 
-1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.7.2.apk** from Assets, or take [`apk/Koiros-4.7.2.apk`](apk/Koiros-4.7.2.apk) straight from this repository. It holds both models: the Emergent lattice (the default) and the Classic koi forms, under **Model**.
+1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.8.apk** from Assets, or take [`apk/Koiros-4.8.apk`](apk/Koiros-4.8.apk) straight from this repository. It holds three models under **Model**: the Emergent lattice (the default), the Classic koi forms, and **Life**, the Game of Life alone.
 2. Open the APK. If Android asks, allow that browser or file manager to install apps, then install Koiros.
 3. Open **Koiros**, adjust the preview, and tap **Set wallpaper**. Confirm in Android’s wallpaper picker.
 
@@ -66,6 +66,13 @@ The sliders reach **0.02×** for very gradual motion.
 - **A suggestion bar in the lattice's colours:** three words above the keys as you type (the best guess in the middle, your own word in quotes on the left), each drawn in the flowing colour of the keys below it. Tap one to use it. Completions come from a bundled English list of about 60,000 words; corrections from Android's spell checker.
 - **If the wallpaper is ever replaced** (Android drops a live wallpaper whose app crashed): `o run ostadix/wallpaper.O` puts the pond back on the home and lock screens, with root on any Android version, or opens the Koiros wallpaper preview without root.
 - **The whole screen:** bodies spread over all of it, start in a random arrangement every time, and look three-dimensional: near bodies larger and brighter, tilted like galaxies, with home-page parallax.
+
+**Life** (new in 4.8):
+
+- **Only the Game of Life:** the hidden Life world the other models swim in, drawn by itself across the whole screen, with no dots, bonds or forms. Nothing simulates dots, so it is the lightest model to run.
+- **Three styles:** **Glow** draws each living cell as a soft halo in the colour flowing through it; **Cells** draws crisp squares in one colour that turns with **Color drift**; **Dots** draws a crisp round dot for each living cell, in its flowing colour. Cells fade briefly in and out, so 4 Hz never flickers.
+- **Colour still flows:** a few unseen lineages wander the world (at the **Drift** speed) and paint it as the lattice's bodies do, and Life carries the colour onward.
+- **Never empty:** when the world thins, sparks of life are sown, even with **Renew settled patterns** off. A tap brings a burst of life where you touch; **Theme follows the wallpaper** and the Koiros keyboard take the colours of the cells now lit.
 
 **Classic forms:**
 

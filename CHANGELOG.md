@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.8 — Life: the Game of Life alone
+
+- **A third model, Life.** Under **Model**, **Life** draws only the Game of Life world, with no lattice: no dots, bonds or forms, and no dot simulation running unseen.
+- **Glow, Cells or Dots.** **Style** chooses soft halos in the colour flowing through each living cell (as the lattice's Life glow, alone), crisp squares in one colour that turns with **Color drift**, or **Dots**: a crisp round dot for each living cell, in the colour flowing through it, that grows as the cell is born and shrinks as it dies.
+- **Colour without bodies.** Four unseen lineages wander at the **Drift** speed and paint the world; sparks keep a thinning world alive; taps seed a burst of life. Theme following and the Koiros keyboard read the colours of the lit cells.
+- Under Life the settings screen hides what only the lattice or the forms use (shape evolution, character, lineages, companion, pattern influence, afterburn, Life glow).
+- Drawing helpers shared by the lattice and Life moved into `QuadPainter`; the lattice draws exactly as before.
+
 ## 4.7.2 — No work while Koiros is not the wallpaper
 
 - **Idle when hidden.** The home layout reader (accessibility service) no longer receives launcher changes while another wallpaper is set on the home or lock screen; it drops the layout and listens again when Koiros comes back. With a static wallpaper the Koiros process went from about 45 to 1 CPU tick per minute.

@@ -57,8 +57,6 @@ public final class LatticeRenderer implements Pond {
     /** Heat is drawn as this red, mixed in as strongly as a vertex is hot; the kinds' own reds are softer. */
     private static final int HEAT_COLOR = Color.rgb(255, 38, 22);
     /** Quads per draw: four vertices each must stay addressable by a 16-bit index. */
-    private static final int QUADS_PER_DRAW = 8000;
-    private static final short[] QUAD_INDICES = quadIndices(QUADS_PER_DRAW);
     /** Each body is drawn as a domed disc tilted in 3D: dome height and largest tilt, in radians. */
     private static final double DOME = .55, TILT = .62;
 
@@ -108,7 +106,7 @@ public final class LatticeRenderer implements Pond {
     private final boolean[] visibleDot = new boolean[DotLattice.MAX_DOTS], anchorFresh = new boolean[DotLattice.MAX_DOTS];
     private final float[] dotVerts = new float[DotLattice.MAX_DOTS * 8], glowVerts = new float[DotLattice.MAX_DOTS * 8];
     private final float[] lineVerts = new float[DotLattice.MAX_EDGES * 8];
-    private final float[] dotTexs = quadTexs(DotLattice.MAX_DOTS, DISC), glowTexs = quadTexs(DotLattice.MAX_DOTS, HALO);
+    private final float[] dotTexs = QuadPainter.quadTexs(DotLattice.MAX_DOTS, DISC), glowTexs = QuadPainter.quadTexs(DotLattice.MAX_DOTS, HALO);
     private final float[] lineTexs = lineTexs(DotLattice.MAX_EDGES);
     private final int[] dotColors = new int[DotLattice.MAX_DOTS * 4], glowColors = new int[DotLattice.MAX_DOTS * 4];
     private final int[] lineColors = new int[DotLattice.MAX_EDGES * 4];
@@ -116,7 +114,7 @@ public final class LatticeRenderer implements Pond {
     private final int[] order = new int[DotLattice.MAX_DOTS], layerCounts = new int[LAYERS], layerStart = new int[LAYERS];
     private final float[] dotSize = new float[DotLattice.MAX_DOTS], dotLight = new float[DotLattice.MAX_DOTS];
     private final float[] dotGlow = new float[DotLattice.MAX_DOTS];
-    private final int[] kindPalette = new int[KIND_STEPS];
+    private final int[] kindPalette = QuadPainter.kindPalette(KIND_STEPS);
     private final int[] colors = new int[COLOR_BUCKETS];
     private boolean paletteReady;
     private final Shader[] auraShaders = new Shader[COLOR_BUCKETS];
@@ -164,16 +162,11 @@ public final class LatticeRenderer implements Pond {
         PorterDuffXfermode light = new PorterDuffXfermode(PorterDuff.Mode.ADD);
         // Quads textured with a white disc, a soft halo, or a line's cross-section;
         // the vertex colours tint them.
-        dotPaint.setShader(new BitmapShader(sprite(DISC, false), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        glowPaint.setShader(new BitmapShader(sprite(HALO, true), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        dotPaint.setShader(new BitmapShader(QuadPainter.sprite(DISC, false, DISC_FILL), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        glowPaint.setShader(new BitmapShader(QuadPainter.sprite(HALO, true, DISC_FILL), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         linePaint.setShader(new BitmapShader(lineProfile(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         for (Paint paint : new Paint[] {dotPaint, glowPaint, linePaint}) {
             paint.setStyle(Paint.Style.FILL); paint.setFilterBitmap(true); paint.setXfermode(light);
-        }
-        for (int k = 0; k < KIND_STEPS; k++) {
-            double hue = k * 360.0 / KIND_STEPS;
-            hsv[0] = (float) hue; hsv[1] = (float) kindSaturation(hue); hsv[2] = 1;
-            kindPalette[k] = Color.HSVToColor(hsv);
         }
         auraPaint.setXfermode(light);
         for (int b = 0; b < COLOR_BUCKETS; b++) {
@@ -243,7 +236,7 @@ public final class LatticeRenderer implements Pond {
     private final boolean[] alive = new boolean[WORLD_CELLS];
     private final float[] cellGlow = new float[WORLD_CELLS];
     private final float[] cellVerts = new float[WORLD_CELLS * 8];
-    private final float[] cellTexs = quadTexs(WORLD_CELLS, HALO);
+    private final float[] cellTexs = QuadPainter.quadTexs(WORLD_CELLS, HALO);
     private final int[] cellColors = new int[WORLD_CELLS * 4];
     private final java.util.Random sparks = new java.util.Random();
     /** Below this share of living cells, sparks of life are sown across the screen. */
@@ -256,7 +249,7 @@ public final class LatticeRenderer implements Pond {
     private static final double BURN_SECONDS = 2.2;
     private final float[] burnR = new float[BURN_MAX], burnG = new float[BURN_MAX], burnB = new float[BURN_MAX];
     private final float[] burnVerts = new float[BURN_MAX * 8];
-    private final float[] burnTexs = quadTexs(BURN_MAX, HALO);
+    private final float[] burnTexs = QuadPainter.quadTexs(BURN_MAX, HALO);
     private final int[] burnColors = new int[BURN_MAX * 4];
     private int burnRows;
     @Override public void setAfterburn(boolean on) {
@@ -652,7 +645,7 @@ public final class LatticeRenderer implements Pond {
             lineVerts[v] = ax + nx; lineVerts[v + 1] = ay + ny; lineVerts[v + 2] = ax - nx; lineVerts[v + 3] = ay - ny;
             lineVerts[v + 4] = bx - nx; lineVerts[v + 5] = by - ny; lineVerts[v + 6] = bx + nx; lineVerts[v + 7] = by + ny;
             int alpha = (int) (84 + 100 * bounded((s - .3) / .4, 0, 1));
-            int ca = withAlpha(dotColor[a], alpha), cb = withAlpha(dotColor[b], alpha), k = lineQuads * 4;
+            int ca = QuadPainter.withAlpha(dotColor[a], alpha), cb = QuadPainter.withAlpha(dotColor[b], alpha), k = lineQuads * 4;
             lineColors[k] = ca; lineColors[k + 1] = ca; lineColors[k + 2] = cb; lineColors[k + 3] = cb;
             lineQuads++;
         }
@@ -667,14 +660,14 @@ public final class LatticeRenderer implements Pond {
             float cx = screenX[i], cy = screenY[i], h = dotSize[i] * .5f / DISC_FILL;
             dotVerts[v] = cx - h; dotVerts[v + 1] = cy - h; dotVerts[v + 2] = cx + h; dotVerts[v + 3] = cy - h;
             dotVerts[v + 4] = cx + h; dotVerts[v + 5] = cy + h; dotVerts[v + 6] = cx - h; dotVerts[v + 7] = cy + h;
-            int color = withAlpha(dotColor[i], (int) (255 * dotLight[i]));
+            int color = QuadPainter.withAlpha(dotColor[i], (int) (255 * dotLight[i]));
             dotColors[k] = color; dotColors[k + 1] = color; dotColors[k + 2] = color; dotColors[k + 3] = color;
             if (dotGlow[i] > .04f) {
                 float g = stroke * 4.2f * (1 + .3f * (float) dots.redness[i]);
                 int w = glowQuads * 8, m = glowQuads * 4;
                 glowVerts[w] = cx - g; glowVerts[w + 1] = cy - g; glowVerts[w + 2] = cx + g; glowVerts[w + 3] = cy - g;
                 glowVerts[w + 4] = cx + g; glowVerts[w + 5] = cy + g; glowVerts[w + 6] = cx - g; glowVerts[w + 7] = cy + g;
-                int glowColor = withAlpha(dotColor[i], (int) (glowBase * dotGlow[i]));
+                int glowColor = QuadPainter.withAlpha(dotColor[i], (int) (glowBase * dotGlow[i]));
                 glowColors[m] = glowColor; glowColors[m + 1] = glowColor; glowColors[m + 2] = glowColor; glowColors[m + 3] = glowColor;
                 glowQuads++;
             }
@@ -689,20 +682,20 @@ public final class LatticeRenderer implements Pond {
         canvas.drawColor(BACKGROUND);
         int lifeQuads = lifeGeometry(width, height, elapsed);
         if (lifeQuads > 0) {
-            drawQuads(canvas, lifeQuads, cellVerts, cellTexs, cellColors, glowPaint);
+            QuadPainter.drawQuads(canvas, lifeQuads, cellVerts, cellTexs, cellColors, glowPaint);
         }
-        if (burnQuads > 0) drawQuads(canvas, burnQuads, burnVerts, burnTexs, burnColors, glowPaint);
+        if (burnQuads > 0) QuadPainter.drawQuads(canvas, burnQuads, burnVerts, burnTexs, burnColors, glowPaint);
         java.util.Arrays.fill(auraArea, 0);
         if (pointBudget >= AURA_BUDGET) drawAuras(canvas, width, height, extent);
         // Three draws in all: glows, bonds, dots, every vertex in its own dot's colour.
         if (glowQuads > 0) {
-            drawQuads(canvas, glowQuads, glowVerts, glowTexs, glowColors, glowPaint);
+            QuadPainter.drawQuads(canvas, glowQuads, glowVerts, glowTexs, glowColors, glowPaint);
         }
         if (lineQuads > 0) {
-            drawQuads(canvas, lineQuads, lineVerts, lineTexs, lineColors, linePaint);
+            QuadPainter.drawQuads(canvas, lineQuads, lineVerts, lineTexs, lineColors, linePaint);
         }
         if (drawnDots > 0) {
-            drawQuads(canvas, drawnDots, dotVerts, dotTexs, dotColors, dotPaint);
+            QuadPainter.drawQuads(canvas, drawnDots, dotVerts, dotTexs, dotColors, dotPaint);
         }
         drawFlashes(canvas, elapsed);
         canvasCostMs = (System.nanoTime() - canvasStarted) / 1e6;
@@ -991,7 +984,7 @@ public final class LatticeRenderer implements Pond {
         if (paletteReady) return;
         for (int b = 0; b < COLOR_BUCKETS; b++) {
             double hue = b * 360.0 / COLOR_BUCKETS;
-            hsv[0] = (float) hue; hsv[1] = (float) kindSaturation(hue); hsv[2] = 1;
+            hsv[0] = (float) hue; hsv[1] = (float) QuadPainter.kindSaturation(hue); hsv[2] = 1;
             colors[b] = Color.HSVToColor(hsv);
         }
         paletteReady = true;
@@ -1047,7 +1040,7 @@ public final class LatticeRenderer implements Pond {
                 int w = quads * 8;
                 cellVerts[w] = cx - g; cellVerts[w + 1] = cy - g; cellVerts[w + 2] = cx + g; cellVerts[w + 3] = cy - g;
                 cellVerts[w + 4] = cx + g; cellVerts[w + 5] = cy + g; cellVerts[w + 6] = cx - g; cellVerts[w + 7] = cy + g;
-                int c = withAlpha(color, alpha), m = quads * 4;
+                int c = QuadPainter.withAlpha(color, alpha), m = quads * 4;
                 cellColors[m] = c; cellColors[m + 1] = c; cellColors[m + 2] = c; cellColors[m + 3] = c;
                 quads++;
             }
@@ -1055,19 +1048,9 @@ public final class LatticeRenderer implements Pond {
         return quads;
     }
 
-    /** Full saturation, so colours pop, except near pure red, which is kept for heat. */
-    private static double kindSaturation(double hue) {
-        double nearRed = Math.max(0, Math.cos(Math.toRadians(hue)));
-        return 1 - .3 * Math.pow(nearRed, 8);
-    }
-
     private int kindColor(double hue) {
         int k = (int) (wrapDegrees(hue) * (KIND_STEPS / 360.0));
         return kindPalette[k >= KIND_STEPS ? k - KIND_STEPS : k];
-    }
-
-    private static int withAlpha(int color, int alpha) {
-        return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0xFFFFFF);
     }
 
     private static int mix(int from, int to, double amount) {
@@ -1075,38 +1058,6 @@ public final class LatticeRenderer implements Pond {
         int g = (int) (Color.green(from) + (Color.green(to) - Color.green(from)) * amount);
         int b = (int) (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * amount);
         return Color.rgb(r, g, b);
-    }
-
-    /** Two triangles per quad: corners 0-1-2 and 0-2-3. */
-    /**
-     * Draws quads (four vertices each, in their own colours) in batches small
-     * enough for 16-bit indices; offsets into the arrays start each batch.
-     */
-    private static void drawQuads(Canvas canvas, int quads, float[] verts, float[] texs, int[] colors, Paint paint) {
-        for (int start = 0; start < quads; start += QUADS_PER_DRAW) {
-            int n = Math.min(QUADS_PER_DRAW, quads - start);
-            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, n * 8, verts, start * 8, texs, start * 8,
-                colors, start * 4, QUAD_INDICES, 0, n * 6, paint);
-        }
-    }
-
-    private static short[] quadIndices(int quads) {
-        short[] indices = new short[quads * 6];
-        for (int q = 0; q < quads; q++) {
-            int v = q * 4, k = q * 6;
-            indices[k] = (short) v; indices[k + 1] = (short) (v + 1); indices[k + 2] = (short) (v + 2);
-            indices[k + 3] = (short) v; indices[k + 4] = (short) (v + 2); indices[k + 5] = (short) (v + 3);
-        }
-        return indices;
-    }
-
-    private static float[] quadTexs(int quads, int size) {
-        float[] texs = new float[quads * 8];
-        for (int q = 0; q < quads; q++) {
-            int v = q * 8;
-            texs[v + 2] = size; texs[v + 4] = size; texs[v + 5] = size; texs[v + 7] = size;
-        }
-        return texs;
     }
 
     /** Across a bond, the line's cross-section; along it, constant. */
@@ -1118,24 +1069,6 @@ public final class LatticeRenderer implements Pond {
             texs[v + 4] = LINE; texs[v + 5] = .5f; texs[v + 7] = .5f;
         }
         return texs;
-    }
-
-    /** A white disc with a smooth edge, or a soft round halo. */
-    private static Bitmap sprite(int size, boolean halo) {
-        int[] pixels = new int[size * size];
-        double centre = size / 2.0;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                double r = Math.hypot(x + .5 - centre, y + .5 - centre) / centre;
-                double a = halo ? Math.exp(-4.5 * r * r) * bounded((1 - r) / .2, 0, 1)
-                    : bounded((DISC_FILL - r) * centre + .5, 0, 1);
-                pixels[y * size + x] = Color.argb((int) Math.round(255 * a), 255, 255, 255);
-            }
-        }
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
-        bitmap.setHasMipMap(true);
-        return bitmap;
     }
 
     private static Bitmap lineProfile() {

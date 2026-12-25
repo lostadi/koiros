@@ -44,8 +44,8 @@ public final class MainActivity extends Activity {
         TextView title = text("Koiros", 27, TEXT);
         title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         heading.addView(title);
-        heading.addView(text(settings.lattice()
-            ? "Dots that bond, keep rhythm, fuse and divide"
+        heading.addView(text(settings.life() ? "Life · the Game of Life alone, carrying drifting colour"
+            : settings.lattice() ? "Dots that bond, keep rhythm, fuse and divide"
             : "Slowly evolving shapes, color, and currents", 13, MUTED));
         root.addView(heading);
         preview = new PondPreview();
@@ -61,11 +61,13 @@ public final class MainActivity extends Activity {
         addModelControl(controls);
         controls.addView(text("ANIMATION SPEED", 11, MUTED));
         addSpeedControl(controls, "Drift", "motion_speed", settings.motionSpeed());
-        addSpeedControl(controls, "Shape evolution", "form_speed", settings.formSpeed());
+        if (!settings.life()) addSpeedControl(controls, "Shape evolution", "form_speed", settings.formSpeed());
         addSpeedControl(controls, "Color drift", "color_speed", settings.colorSpeed());
-        addCharacterControl(controls);
-        addPopulationControls(controls);
-        addCompanionControls(controls);
+        if (!settings.life()) {
+            addCharacterControl(controls);
+            addPopulationControls(controls);
+            addCompanionControls(controls);
+        }
         controls.addView(text("LIFE EVOLUTION SPEED", 11, MUTED));
         RadioGroup rates = new RadioGroup(this);
         rates.setOrientation(RadioGroup.HORIZONTAL);
@@ -76,21 +78,23 @@ public final class MainActivity extends Activity {
         rates.check(settings.rate() == 1 ? 101 : 104);
         rates.setOnCheckedChangeListener((group, id) -> settings.prefs.edit().putInt("rate", id == 101 ? 1 : 4).apply());
         controls.addView(rates);
-        TextView strength = text("Pattern influence · " + Math.round(settings.strength() * 100) + "%", 14, TEXT);
-        controls.addView(strength);
-        SeekBar gain = new SeekBar(this);
-        gain.setMax(100); gain.setProgress((int)Math.round(settings.strength() * 100));
-        gain.setContentDescription("Pattern influence");
-        gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar view, int value, boolean fromUser) {
-                strength.setText("Pattern influence · " + value + "%");
-                if (fromUser) settings.prefs.edit().putInt("strength", value).apply();
-            }
-            public void onStartTrackingTouch(SeekBar view) { }
-            public void onStopTrackingTouch(SeekBar view) { }
-        });
-        controls.addView(gain, new LinearLayout.LayoutParams(-1, dp(36)));
-        if (!settings.lattice()) {
+        if (!settings.life()) {
+            TextView strength = text("Pattern influence · " + Math.round(settings.strength() * 100) + "%", 14, TEXT);
+            controls.addView(strength);
+            SeekBar gain = new SeekBar(this);
+            gain.setMax(100); gain.setProgress((int)Math.round(settings.strength() * 100));
+            gain.setContentDescription("Pattern influence");
+            gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(SeekBar view, int value, boolean fromUser) {
+                    strength.setText("Pattern influence · " + value + "%");
+                    if (fromUser) settings.prefs.edit().putInt("strength", value).apply();
+                }
+                public void onStartTrackingTouch(SeekBar view) { }
+                public void onStopTrackingTouch(SeekBar view) { }
+            });
+            controls.addView(gain, new LinearLayout.LayoutParams(-1, dp(36)));
+        }
+        if (settings.classic()) {
             Switch field = new Switch(this); field.setText("Show frequency field"); field.setTextColor(TEXT); field.setChecked(settings.field());
             field.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("field", checked).apply());
             controls.addView(field, new LinearLayout.LayoutParams(-1, dp(43)));
@@ -104,6 +108,8 @@ public final class MainActivity extends Activity {
             life.setChecked(settings.lifeGlow());
             life.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("life_glow", checked).apply());
             controls.addView(life, new LinearLayout.LayoutParams(-1, dp(43)));
+        }
+        if (settings.lattice() || settings.life()) {
             Switch colour = new Switch(this); colour.setText("Taps spread colour"); colour.setTextColor(TEXT);
             colour.setChecked(settings.tapColour());
             colour.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("tap_colour", checked).apply());
@@ -206,14 +212,35 @@ public final class MainActivity extends Activity {
         lattice.setText("Emergent lattice · dots obey their own equations"); lattice.setTextColor(TEXT);
         RadioButton classic = new RadioButton(this); classic.setId(202);
         classic.setText("Classic forms · the original point equations"); classic.setTextColor(TEXT);
+        RadioButton life = new RadioButton(this); life.setId(203);
+        life.setText("Life · only the Game of Life, no lattice"); life.setTextColor(TEXT);
         models.addView(lattice, new RadioGroup.LayoutParams(-1, dp(44)));
         models.addView(classic, new RadioGroup.LayoutParams(-1, dp(44)));
-        models.check(settings.lattice() ? 201 : 202);
+        models.addView(life, new RadioGroup.LayoutParams(-1, dp(44)));
+        models.check(settings.life() ? 203 : settings.lattice() ? 201 : 202);
         models.setOnCheckedChangeListener((group, id) -> {
-            settings.prefs.edit().putString("model", id == 201 ? "lattice" : "classic").apply();
+            settings.prefs.edit().putString("model",
+                id == 203 ? ModelChoice.LIFE : id == 201 ? ModelChoice.LATTICE : ModelChoice.CLASSIC).apply();
             recreate();
         });
         controls.addView(models);
+        if (settings.life()) {
+            controls.addView(text("STYLE", 11, MUTED));
+            RadioGroup styles = new RadioGroup(this);
+            styles.setOrientation(RadioGroup.HORIZONTAL);
+            RadioButton glow = new RadioButton(this); glow.setId(301); glow.setText("Glow"); glow.setTextColor(TEXT);
+            RadioButton cells = new RadioButton(this); cells.setId(302); cells.setText("Cells"); cells.setTextColor(TEXT);
+            RadioButton dots = new RadioButton(this); dots.setId(303); dots.setText("Dots"); dots.setTextColor(TEXT);
+            styles.addView(glow, new RadioGroup.LayoutParams(0, dp(44), 1));
+            styles.addView(cells, new RadioGroup.LayoutParams(0, dp(44), 1));
+            styles.addView(dots, new RadioGroup.LayoutParams(0, dp(44), 1));
+            String style = settings.lifeStyle();
+            styles.check("cells".equals(style) ? 302 : "dots".equals(style) ? 303 : 301);
+            styles.setOnCheckedChangeListener((group, id) ->
+                settings.prefs.edit().putString("life_style", id == 302 ? "cells" : id == 303 ? "dots" : "glow").apply());
+            controls.addView(text("Glow: soft halos in the colour flowing through each living cell. Cells: crisp squares in one drifting colour. Dots: a round dot for each living cell, in its flowing colour.", 12, MUTED));
+            controls.addView(styles);
+        }
     }
     private void addPopulationControls(LinearLayout controls) {
         TextView heading = text(settings.lattice() ? "LINEAGES" : "CREATURES", 11, MUTED);
@@ -385,6 +412,7 @@ public final class MainActivity extends Activity {
     private void showAbout() {
         String info = "Koiros — Lee Ostadi’s evolving computational wallpaper.\n\n"
             + "In the Emergent lattice model there are no scripted shapes. Every dot obeys the same few equations: it bonds to nearby dots up to its valence, more readily when they share its rhythm and colour; bonds are springs that breathe with that rhythm and snap when stretched or out of step; rhythm, colour, spin and heading spread along bonds; and each dot gathers toward dots in step with it, circles the density it feels, swims, and drifts in the hidden Game of Life current. Bodies, spiral arms, crystal cores and lacy rims, synchrony, fusion and division all arise from those rules. Every line you see is a bond between two dots.\n\n"
+            + "In the Life model there is only the Game of Life: the world the other models swim in, drawn alone, as soft glows in the colour flowing through each cell or as crisp squares in one drifting colour. A few unseen lineages wander and paint it, so colour still travels with the patterns.\n\n"
             + "In the Classic forms model, one to nine luminous forms live in a single shared Game of Life world. Each senses the living cells where it swims, seeds new life in its wake, and paints its colour into the water; Life then carries that colour onward, so forms influence one another even from across the screen. All of them drift in the same currents, measured from the world's changing spatial frequencies and a ring of coupled chaotic systems.\n\n"
             + "Forms that meet can merge. Threads of light reach between them, their rhythm, rotation, depth, colour and shape converge, and they become one larger body. Later the body divides again along a new axis, and each form leaves carrying part of what it shared. Turn off Merging to keep them separate.\n\n"
             + "Koiros also keeps you company. Tap the water and nearby forms come to look, and they grow more eager the more you play. Come back after a while and they gather to meet you. With Know my day, the colours of the apps you spent time in arrive in the water when you return. Everything is read on this phone; Koiros has no internet access.\n\n"
