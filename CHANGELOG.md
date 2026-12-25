@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.9 — Life answers you; colours can set the rules
+
+- **Life is as interactive as the lattice.** Drag a finger and the dots near it move with it, drifting back over a second, while it draws a trail of new life in the colour you started on. Hold still and the colours turn and hurry to look, and the dots near your finger swell. A tap sends a pulse of swelling dots outward and a burst of life; **Tap ripples** push the dots as a wave. The more you play, the more eagerly the colours come.
+- **It knows your day.** Coming home after a while gathers a ring of life to meet you; with **Know my day**, the colours of the apps you used arrive at the edges. Generations slow at night and on a low battery, and quicken while you play.
+- **It keeps out of your home screen.** Dots stay out of the apps and words on the home screen and drift with its pages.
+- **Colours set the rules** (Life, off by default, experimental). Each cell's colour sets its tempo, once every 2, 3, 5, 7, 11 or 13 generations round the colour circle, blending smoothly between those primes, and its rule: births at 3 widening to 3 or 4, survival at 2 or 3 widening down to 1 or up to 4, each threshold moving continuously with hue and with how strong the colour is. Faint colour plays plain Conway. Because taps, strokes and the day's colours repaint the world, they repaint the rules too.
+- The **Companion** controls (Respond to me, Know my day) now show under Life.
+
 ## 4.8 — Life: the Game of Life alone
 
 - **A third model, Life.** Under **Model**, **Life** draws only the Game of Life world, with no lattice: no dots, bonds or forms, and no dot simulation running unseen.

@@ -66,8 +66,8 @@ public final class MainActivity extends Activity {
         if (!settings.life()) {
             addCharacterControl(controls);
             addPopulationControls(controls);
-            addCompanionControls(controls);
         }
+        addCompanionControls(controls);
         controls.addView(text("LIFE EVOLUTION SPEED", 11, MUTED));
         RadioGroup rates = new RadioGroup(this);
         rates.setOrientation(RadioGroup.HORIZONTAL);
@@ -238,6 +238,13 @@ public final class MainActivity extends Activity {
             styles.check("cells".equals(style) ? 302 : "dots".equals(style) ? 303 : 301);
             styles.setOnCheckedChangeListener((group, id) ->
                 settings.prefs.edit().putString("life_style", id == 302 ? "cells" : id == 303 ? "dots" : "glow").apply());
+            Switch rules = new Switch(this); rules.setText("Colours set the rules (experimental)"); rules.setTextColor(TEXT);
+            rules.setChecked(settings.colourRules());
+            rules.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("colour_rules", checked).apply());
+            controls.addView(rules, new LinearLayout.LayoutParams(-1, dp(48)));
+            controls.addView(text("Each cell's colour sets how often it changes, every 2, 3, 5, 7, 11 or 13 generations round the colour circle, "
+                + "and how many neighbours it needs to be born or to survive, blending smoothly between colours. "
+                + "Faint colour plays plain Conway. What you draw and tap repaints the rules.", 12, MUTED));
             controls.addView(text("Glow: soft halos in the colour flowing through each living cell. Cells: crisp squares in one drifting colour. Dots: a round dot for each living cell, in its flowing colour.", 12, MUTED));
             controls.addView(styles);
         }
@@ -372,8 +379,12 @@ public final class MainActivity extends Activity {
         respond.setOnCheckedChangeListener((button, checked) ->
             settings.prefs.edit().putBoolean("companion", checked).apply());
         controls.addView(respond, new LinearLayout.LayoutParams(-1, dp(48)));
-        controls.addView(text("Tap the water and nearby forms come to look; the more you play, the more eagerly they come. "
-            + "Come back after a while and they gather to meet you. Calmer at night, sleepy on a low battery.", 12, MUTED));
+        controls.addView(text(settings.life()
+            ? "Drag to pull the dots along and draw life in the colour you start on; hold and the colours come to look; "
+                + "tap for a pulse and a burst of life. The more you play, the more eagerly it answers. "
+                + "Come back after a while and life gathers to meet you. Calmer at night, sleepy on a low battery."
+            : "Tap the water and nearby forms come to look; the more you play, the more eagerly they come. "
+                + "Come back after a while and they gather to meet you. Calmer at night, sleepy on a low battery.", 12, MUTED));
         Switch day = new Switch(this);
         day.setText("Know my day");
         day.setTextColor(TEXT);

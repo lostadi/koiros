@@ -30,6 +30,8 @@ interface Pond {
     default void setCharacter(double organic) { }
     /** The Life model's style, "glow", "cells" or "dots"; other models ignore it. */
     default void setLifeStyle(String style) { }
+    /** Whether colours set the Life model's rules and tempo; other models ignore it. */
+    default void setColourRules(boolean on) { }
     /** The home screen's apps as solid shapes, or null. Forms that do not collide ignore it. */
     default void setHome(HomeLayout layout, double shiftPx) { }
     /** Adds the colours now drawn to the follower: on-screen hues and how much of each shows. */

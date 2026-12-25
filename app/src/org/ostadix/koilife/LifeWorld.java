@@ -27,6 +27,16 @@ final class LifeWorld {
     private Random random;
     private int rate = 4;
     private double drift = 1, colour = 1;
+    // A person's attention: lineages turn toward it and hurry, as forms come to look.
+    private double attendU = .5, attendV = .5, attendPull;
+    // A finger drawing: the colour it started on, and where it last laid life.
+    private double strokeHue, strokeU = Double.NaN, strokeV = Double.NaN;
+    // Colours set the rules (an option): each cell's colour sets how often it
+    // updates and its birth and survival counts, continuously; faint colour is Conway.
+    private static final double[] PRIME_PERIODS = {2, 3, 5, 7, 11, 13};
+    private final float[] phase = new float[CELLS];
+    private final LifeField.CellRule colourRule = this::nextByColour;
+    private boolean colourRules;
 
     LifeWorld(long seed) {
         field = new LifeField(COLUMNS, ROWS, seed);
@@ -53,8 +63,15 @@ final class LifeWorld {
         for (int k = 0; k < LINEAGES; k++) {
             lineageHue[k] = wrap360(lineageHue[k] + colour * HUE_DEGREES_PER_SECOND * s);
             heading[k] += (random.nextDouble() - .5) * 2 * s;
-            lineageU[k] = wrap1(lineageU[k] + Math.cos(heading[k]) * WANDER * drift * s);
-            lineageV[k] = wrap1(lineageV[k] + Math.sin(heading[k]) * WANDER * drift * s * COLUMNS / ROWS);
+            double hurry = 1;
+            if (attendPull > 0) {
+                double du = wrapHalf(attendU - lineageU[k]), dv = wrapHalf(attendV - lineageV[k]) * ROWS / COLUMNS;
+                double turn = wrapPi(Math.atan2(dv, du) - heading[k]);
+                heading[k] += turn * Math.min(1, 3 * attendPull * s);
+                hurry = 1 + 5 * attendPull * Math.min(1, Math.hypot(du, dv) * 4);
+            }
+            lineageU[k] = wrap1(lineageU[k] + Math.cos(heading[k]) * WANDER * drift * hurry * s);
+            lineageV[k] = wrap1(lineageV[k] + Math.sin(heading[k]) * WANDER * drift * hurry * s * COLUMNS / ROWS);
         }
         long before = field.getGeneration();
         int reseeds = field.getReseedCount();
@@ -99,6 +116,113 @@ final class LifeWorld {
         tint.paint(u, v, TAP_CELLS + 1.5, hue, 1);
         tint.paint(u, v, TAP_CELLS * .6, hue, 1);
     }
+
+    /** Lineages turn toward (u, v) and hurry there with this pull in [0, 1]; 0 lets them wander. */
+    void attend(double u, double v, double pull) {
+        if (!finite(u) || !finite(v) || !finite(pull)) return;
+        attendU = wrap1(u); attendV = wrap1(v);
+        attendPull = Math.max(0, Math.min(1, pull));
+    }
+
+    /** A finger touches down: the stroke takes the colour under it, or the lineage hue farthest from nothing. */
+    void beginStroke(double u, double v) {
+        if (!finite(u) || !finite(v)) return;
+        tint.sample(wrap1(u), wrap1(v), sample);
+        strokeHue = sample[1] > .1 ? sample[0] : lineageHue[random.nextInt(LINEAGES)];
+        strokeU = u; strokeV = v;
+    }
+
+    /** The finger moved to (u, v): life is laid along the way, in the stroke's colour. */
+    void stroke(double u, double v) {
+        if (!finite(u) || !finite(v)) return;
+        if (!finite(strokeU)) { beginStroke(u, v); return; }
+        double du = (u - strokeU) * COLUMNS, dv = (v - strokeV) * ROWS;
+        double cells = Math.hypot(du, dv);
+        if (cells < 1.5) return;
+        int steps = (int) Math.min(40, Math.ceil(cells / 1.5));
+        for (int k = 1; k <= steps; k++) {
+            double t = k / (double) steps;
+            double pu = wrap1(strokeU + (u - strokeU) * t), pv = wrap1(strokeV + (v - strokeV) * t);
+            field.seedDisc(pu, pv, 1.4, .5);
+            tint.paint(pu, pv, 2.4, strokeHue, .85);
+        }
+        strokeU = u; strokeV = v;
+    }
+
+    void endStroke() { strokeU = Double.NaN; strokeV = Double.NaN; }
+
+    /** Coming back home: a ring of life gathers round (u, v), in every lineage's colour. */
+    void gather(double u, double v, double strength) {
+        if (!finite(u) || !finite(v) || !(strength > 0)) return;
+        double s = Math.min(1, strength);
+        int n = 6 + (int) (6 * s);
+        double radius = .08 + .06 * s;
+        for (int k = 0; k < n; k++) {
+            double a = 2 * Math.PI * k / n;
+            double pu = wrap1(u + Math.cos(a) * radius), pv = wrap1(v + Math.sin(a) * radius * COLUMNS / ROWS);
+            field.seedDisc(pu, pv, 2.2, .55);
+            tint.paint(pu, pv, 3.2, lineageHue[k % LINEAGES], .9);
+        }
+        field.seedDisc(u, v, 2.5, .5);
+    }
+
+    /** The colours of the apps a person spent time in arrive at the edges of the world, as in the lattice. */
+    void tellDay(double[] hues, double[] weights, int count, double[] whereOut) {
+        if (hues == null || weights == null) return;
+        int n = Math.min(count, Math.min(hues.length, Math.min(weights.length, 4)));
+        for (int k = 0; k < n; k++) {
+            if (!finite(hues[k])) continue;
+            double weight = Math.max(.2, Math.min(1, finite(weights[k]) ? weights[k] : .2));
+            double u = (k & 1) == 0 ? .05 : .95;
+            double v = .16 + .66 * (wrap360(hues[k] * 2.3 + k * 97) / 360);
+            field.seedDisc(u, v, 3.5 + 3 * weight, .55);
+            tint.paint(u, v, 7 + 6 * weight, wrap360(hues[k]), .95 * weight);
+            if (whereOut != null && whereOut.length >= 2 * (k + 1)) { whereOut[2 * k] = u; whereOut[2 * k + 1] = v; }
+        }
+    }
+
+    /** Whether each cell's colour sets its rule and tempo (true) or every cell follows Conway (false). */
+    void setColourRules(boolean on) {
+        if (on == colourRules) return;
+        colourRules = on;
+        java.util.Arrays.fill(phase, 0);
+        field.setRule(on ? colourRule : null);
+    }
+
+    /**
+     * The colour rule for one cell. Its tempo: a strongly coloured cell updates
+     * once every p generations, p running through the primes 2, 3, 5, 7, 11, 13
+     * round the colour circle and blending between them; in between updates it
+     * keeps its state. Its rule: births need 3 neighbours, widening to 3 or 4
+     * toward one side of the circle; survival needs 2 or 3, widening down to 1
+     * on another side and up to 4 on a third. Every threshold moves smoothly
+     * with hue and with how strong the colour is, so faint colour is plain Conway.
+     */
+    boolean nextByColour(int i, boolean alive, int n) {
+        double strength = Math.min(1, tint.strength(i) * 1.6);
+        if (!(strength > 0)) return n == 3 || (alive && n == 2);
+        double hue = tint.hue(i);
+        float p = phase[i] + (float) (1 / (1 + strength * (primePeriod(hue) - 1)));
+        if (p < 1) { phase[i] = p; return alive; }
+        phase[i] = p - 1;
+        double a = Math.toRadians(hue);
+        double birth = 3 + strength * .45 * (1 + Math.sin(a));
+        double window = .55 + .5 * (birth - 3);
+        double low = 2 - strength * 1.05 * Math.max(0, Math.cos(a));
+        double high = 3 + strength * 1.2 * Math.max(0, Math.sin(a + 2.1));
+        return alive ? n >= low && n <= high : Math.abs(n - birth) < window;
+    }
+
+    /** Generations between updates for a fully coloured cell: a prime at six hues, blended between them. */
+    static double primePeriod(double hue) {
+        double h = wrap360(hue) / 60;
+        int k = (int) h;
+        double t = h - k;
+        return PRIME_PERIODS[k % 6] * (1 - t) + PRIME_PERIODS[(k + 1) % 6] * t;
+    }
+
+    double lineageU(int k) { return lineageU[k]; }
+    double lineageV(int k) { return lineageV[k]; }
 
     /** The colours now lit, each weighted by how much it glows (and, in Glow, how strong it is). */
     void addColors(ThemeFollower follower, boolean cells) {
@@ -153,6 +277,9 @@ final class LifeWorld {
         if (Double.isNaN(value) || Double.isInfinite(value)) return fallback;
         return Math.max(.02, Math.min(2, value));
     }
+    private static boolean finite(double x) { return !Double.isNaN(x) && !Double.isInfinite(x); }
+    private static double wrapHalf(double x) { return x - Math.floor(x + .5); }
+    private static double wrapPi(double a) { return a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI)); }
     private static double wrap1(double x) { return x - Math.floor(x); }
     private static double wrap360(double h) { h %= 360; return h < 0 ? h + 360 : h; }
 }

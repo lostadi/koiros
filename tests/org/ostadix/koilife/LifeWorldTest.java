@@ -15,6 +15,11 @@ public final class LifeWorldTest {
         cellHueFollowsColourSpeed();
         colorsAreFiniteWhenEmpty();
         reproducibleFromSeed();
+        strokeLaysLifeAlongTheFinger();
+        attentionDrawsLineages();
+        gatherRingsTheWelcome();
+        dayColoursArriveAtEdges();
+        colourRulesAreContinuousAndPrime();
         System.out.println("LifeWorldTest passed: " + checks + " checks");
     }
 
@@ -133,6 +138,96 @@ public final class LifeWorldTest {
         a.copyCells(ca); b.copyCells(cb);
         check(java.util.Arrays.equals(ca, cb), "same seed and calls give the same world");
         check(a.cellHue() == b.cellHue(), "same seed and calls give the same hue");
+    }
+
+    private static int liveNear(LifeWorld w, int cx, int cy, int r) {
+        boolean[] cells = new boolean[LifeWorld.CELLS];
+        w.copyCells(cells);
+        int n = 0;
+        for (int y = cy - r; y <= cy + r; y++)
+            for (int x = cx - r; x <= cx + r; x++)
+                if (cells[((y + LifeWorld.ROWS) % LifeWorld.ROWS) * C + (x + C) % C]) n++;
+        return n;
+    }
+
+    private static void strokeLaysLifeAlongTheFinger() {
+        LifeWorld w = new LifeWorld(11);
+        w.setCells(new boolean[LifeWorld.CELLS]);
+        w.beginStroke(.2, .5);
+        w.stroke(.8, .5);
+        int row = (int) (.5 * LifeWorld.ROWS);
+        check(liveNear(w, (int) (.35 * C), row, 2) > 3, "life laid partway along the stroke");
+        check(liveNear(w, (int) (.65 * C), row, 2) > 3, "life laid further along the stroke");
+        check(liveNear(w, (int) (.5 * C), row + 30, 3) == 0, "nothing laid away from the stroke");
+        check(w.strength(row * C + C / 2) > .3, "the stroke carries colour");
+        w.endStroke();
+        w.stroke(.9, .9);
+        check(liveNear(w, (int) (.9 * C), (int) (.9 * LifeWorld.ROWS), 2) == 0, "a new stroke starts without a line from the old one");
+        w.stroke(Double.NaN, .5);
+    }
+
+    private static double meanDistance(LifeWorld w, double u, double v) {
+        double sum = 0;
+        for (int k = 0; k < LifeWorld.LINEAGES; k++) {
+            double du = w.lineageU(k) - u, dv = w.lineageV(k) - v;
+            du -= Math.floor(du + .5); dv -= Math.floor(dv + .5);
+            sum += Math.hypot(du, dv);
+        }
+        return sum / LifeWorld.LINEAGES;
+    }
+
+    private static void attentionDrawsLineages() {
+        LifeWorld free = new LifeWorld(21), drawn = new LifeWorld(21);
+        drawn.attend(.5, .5, 1);
+        for (int k = 0; k < 120; k++) { free.advance(.1); drawn.advance(.1); }
+        check(meanDistance(drawn, .5, .5) < meanDistance(free, .5, .5) * .7, "attention draws the lineages in");
+        drawn.attend(Double.NaN, .5, 1);
+    }
+
+    private static void gatherRingsTheWelcome() {
+        LifeWorld w = new LifeWorld(31);
+        w.setCells(new boolean[LifeWorld.CELLS]);
+        w.gather(.5, .5, 1);
+        check(liveNear(w, C / 2, LifeWorld.ROWS / 2, 12) > 30, "a welcome brings life round the meeting point");
+        w.gather(.5, .5, 0);
+    }
+
+    private static void dayColoursArriveAtEdges() {
+        LifeWorld w = new LifeWorld(41);
+        double[] where = new double[8];
+        w.tellDay(new double[] {200, 30}, new double[] {1, .5}, 2, where);
+        check(where[0] < .1 && where[2] > .9, "day colours arrive at the left and right edges");
+        int x = (int) (where[0] * C), y = (int) (where[1] * LifeWorld.ROWS);
+        double h = w.hue(y * C + x);
+        check(w.strength(y * C + x) > .5 && Math.abs(ThemeFollower.arc(h - 200)) < 10, "the app's colour is painted there");
+        w.tellDay(null, null, 0, null);
+    }
+
+    private static void colourRulesAreContinuousAndPrime() {
+        check(LifeWorld.primePeriod(0) == 2 && LifeWorld.primePeriod(60) == 3 && LifeWorld.primePeriod(300) == 13, "primes at the six hues");
+        check(Math.abs(LifeWorld.primePeriod(359.999) - 2) < .01, "the tempo closes round the circle");
+        double worst = 0;
+        for (double h = 0; h < 360; h += .5) worst = Math.max(worst, Math.abs(LifeWorld.primePeriod(h + .5) - LifeWorld.primePeriod(h)));
+        check(worst < .1, "the tempo moves smoothly with hue");
+        LifeWorld w = new LifeWorld(51);
+        w.setColourRules(true);
+        // An uncoloured cell plays Conway.
+        int blank = -1;
+        for (int i = 0; i < LifeWorld.CELLS && blank < 0; i++) if (w.strength(i) == 0) blank = i;
+        check(blank >= 0, "a blank cell exists");
+        for (int n = 0; n <= 8; n++) {
+            check(w.nextByColour(blank, false, n) == (n == 3), "blank births as Conway");
+            check(w.nextByColour(blank, true, n) == (n == 2 || n == 3), "blank survival as Conway");
+        }
+        // A strongly red cell (prime 2) changes on every other generation.
+        double[] where = new double[2];
+        w.tellDay(new double[] {0}, new double[] {1}, 1, where);
+        int x = (int) (where[0] * C), y = (int) (where[1] * LifeWorld.ROWS), i = y * C + x;
+        check(w.strength(i) > .6, "the cell is coloured");
+        int changes = 0;
+        for (int g = 0; g < 20; g++) if (w.nextByColour(i, true, 0)) { } else changes++;
+        check(changes >= 9 && changes <= 11, "a red cell updates every other generation: " + changes);
+        w.setColourRules(false);
     }
 
     private static void check(boolean condition, String message) {

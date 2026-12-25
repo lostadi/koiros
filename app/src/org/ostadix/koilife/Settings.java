@@ -44,6 +44,8 @@ final class Settings {
         String s = prefs.getString("life_style", "glow");
         return "cells".equals(s) || "dots".equals(s) ? s : "glow";
     }
+    /** New in 4.9: in Life, each cell's colour sets its rule and tempo. Off by default. */
+    boolean colourRules() { return prefs.getBoolean("colour_rules", false); }
     Pond createPond(long seed) {
         if (life()) return new LifeRenderer(seed);
         return classic() ? new KoiRenderer(seed) : new LatticeRenderer(seed);
@@ -76,5 +78,6 @@ final class Settings {
         renderer.setAfterburn(afterburn());
         renderer.setCharacter(character());
         renderer.setLifeStyle(lifeStyle());
+        renderer.setColourRules(colourRules());
     }
 }

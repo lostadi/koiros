@@ -394,7 +394,14 @@ public final class LifeField {
         untilTick = 1.0 / rate;
     }
 
+    /** The next state of one cell from whether it lives and its live neighbours; null keeps Conway's B3/S23. */
+    interface CellRule { boolean next(int index, boolean alive, int neighbors); }
+    private CellRule rule;
+    /** Replaces Conway's rule for every later generation; null restores it. */
+    void setRule(CellRule replacement) { rule = replacement; }
+
     private void step() {
+        CellRule r0 = rule;
         int nextPopulation = 0;
         int changed = 0;
         boolean sameAsPrevious = hasPrevious;
@@ -414,7 +421,8 @@ public final class LifeField {
                         + (cells[bottom + x] ? 1 : 0)
                         + (cells[bottom + r] ? 1 : 0);
                 int index = row + x;
-                boolean next = neighbors == 3 || (cells[index] && neighbors == 2);
+                boolean next = r0 == null ? neighbors == 3 || (cells[index] && neighbors == 2)
+                        : r0.next(index, cells[index], neighbors);
                 buffer[index] = next;
                 if (next) nextPopulation++;
                 if (next != cells[index]) changed++;
