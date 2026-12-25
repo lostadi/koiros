@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.10 — Retro resolution, apps as pixels, colours from every corner
+
+- **Resolution** (Life): **Standard** (54 × 120 cells), **Fine** (twice as fine), or **Retro screen**: one cell for every dot of Koiros Home's LCD, lined up with it dot for dot (8 px dots on a Pixel 10 Pro, 160 × 357 cells). In **Cells** style each cell fills its LCD dot exactly.
+- **Apps become pixels** (Life, off by default): the cells under the home screen's apps are held alive and never evolve; they change only when the screen does, as you swipe pages or move apps, so the rest of the world plays round living walls. Off, the apps' cells stay dark.
+- **Every colour is yours to make.** Taps and strokes no longer borrow the colour already under the finger: each takes the next step of the golden angle round the colour circle (turned away from what is there), and a stroke's colour keeps turning as it travels.
+- **The grid holds still.** Touch no longer drags, swells, ripples or slides the cells: a person changes the world, never its shape. Holding and tapping brighten cells in place, and the colours still come to look.
+
 ## 4.9 — Life answers you; colours can set the rules
 
 - **Life is as interactive as the lattice.** Drag a finger and the dots near it move with it, drifting back over a second, while it draws a trail of new life in the colour you started on. Hold still and the colours turn and hurry to look, and the dots near your finger swell. A tap sends a pulse of swelling dots outward and a burst of life; **Tap ripples** push the dots as a wave. The more you play, the more eagerly the colours come.

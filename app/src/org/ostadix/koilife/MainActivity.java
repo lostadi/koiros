@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
         ripples.setChecked(settings.touchRipples());
         ripples.setOnCheckedChangeListener((button, checked) ->
             settings.prefs.edit().putBoolean("touch_ripples", checked).apply());
-        controls.addView(ripples, new LinearLayout.LayoutParams(-1, dp(43)));
+        if (!settings.life()) controls.addView(ripples, new LinearLayout.LayoutParams(-1, dp(43)));
         Switch renew = new Switch(this); renew.setText("Renew settled patterns"); renew.setTextColor(TEXT); renew.setChecked(settings.autoReseed());
         renew.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("auto_reseed", checked).apply());
         controls.addView(renew, new LinearLayout.LayoutParams(-1, dp(43)));
@@ -238,6 +238,28 @@ public final class MainActivity extends Activity {
             styles.check("cells".equals(style) ? 302 : "dots".equals(style) ? 303 : 301);
             styles.setOnCheckedChangeListener((group, id) ->
                 settings.prefs.edit().putString("life_style", id == 302 ? "cells" : id == 303 ? "dots" : "glow").apply());
+            controls.addView(text("RESOLUTION", 11, MUTED));
+            RadioGroup grids = new RadioGroup(this);
+            grids.setOrientation(RadioGroup.HORIZONTAL);
+            RadioButton standard = new RadioButton(this); standard.setId(311); standard.setText("Standard"); standard.setTextColor(TEXT);
+            RadioButton fine = new RadioButton(this); fine.setId(312); fine.setText("Fine"); fine.setTextColor(TEXT);
+            RadioButton retro = new RadioButton(this); retro.setId(313); retro.setText("Retro screen"); retro.setTextColor(TEXT);
+            grids.addView(standard, new RadioGroup.LayoutParams(0, dp(44), 1));
+            grids.addView(fine, new RadioGroup.LayoutParams(0, dp(44), 1));
+            grids.addView(retro, new RadioGroup.LayoutParams(0, dp(44), 1));
+            String grid = settings.lifeResolution();
+            grids.check("fine".equals(grid) ? 312 : "retro".equals(grid) ? 313 : 311);
+            grids.setOnCheckedChangeListener((group, id) ->
+                settings.prefs.edit().putString("life_resolution", id == 312 ? "fine" : id == 313 ? "retro" : "standard").apply());
+            controls.addView(grids);
+            controls.addView(text("Standard: 54 by 120 cells. Fine: twice as fine. Retro screen: one cell for every dot of Koiros Home's LCD, lined up with it ("
+                + LifeRenderer.retroPitch() + " px dots on this phone). Changing it starts a new world.", 12, MUTED));
+            Switch pixels = new Switch(this); pixels.setText("Apps become pixels"); pixels.setTextColor(TEXT);
+            pixels.setChecked(settings.appsAsPixels());
+            pixels.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("apps_as_pixels", checked).apply());
+            controls.addView(pixels, new LinearLayout.LayoutParams(-1, dp(48)));
+            controls.addView(text("The cells under the home screen's apps are held alive and never evolve; they change only when the screen does, "
+                + "as you swipe pages or move apps. The rest of the world plays round them. Off, the apps' cells stay dark.", 12, MUTED));
             Switch rules = new Switch(this); rules.setText("Colours set the rules (experimental)"); rules.setTextColor(TEXT);
             rules.setChecked(settings.colourRules());
             rules.setOnCheckedChangeListener((button, checked) -> settings.prefs.edit().putBoolean("colour_rules", checked).apply());

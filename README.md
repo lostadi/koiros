@@ -32,7 +32,7 @@ moment—a name for forms unfolding in their own time.
 
 ## Install and make it yours
 
-1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.9.apk** from Assets, or take [`apk/Koiros-4.9.apk`](apk/Koiros-4.9.apk) straight from this repository. It holds three models under **Model**: the Emergent lattice (the default), the Classic koi forms, and **Life**, the Game of Life alone.
+1. On an Android device, open the [latest release](https://github.com/lostadi/koiros/releases/latest) and download **Koiros-4.10.apk** from Assets, or take [`apk/Koiros-4.10.apk`](apk/Koiros-4.10.apk) straight from this repository. It holds three models under **Model**: the Emergent lattice (the default), the Classic koi forms, and **Life**, the Game of Life alone.
 2. Open the APK. If Android asks, allow that browser or file manager to install apps, then install Koiros.
 3. Open **Koiros**, adjust the preview, and tap **Set wallpaper**. Confirm in Android’s wallpaper picker.
 
@@ -72,7 +72,9 @@ The sliders reach **0.02×** for very gradual motion.
 - **Only the Game of Life:** the hidden Life world the other models swim in, drawn by itself across the whole screen, with no dots, bonds or forms. Nothing simulates dots, so it is the lightest model to run.
 - **Three styles:** **Glow** draws each living cell as a soft halo in the colour flowing through it; **Cells** draws crisp squares in one colour that turns with **Color drift**; **Dots** draws a crisp round dot for each living cell, in its flowing colour. Cells fade briefly in and out, so 4 Hz never flickers.
 - **Colour still flows:** a few unseen lineages wander the world (at the **Drift** speed) and paint it as the lattice's bodies do, and Life carries the colour onward.
-- **It answers you** (4.9): drag to pull the dots along and draw life in the colour you start on, hold and the colours come to look, tap for a pulse and a burst of life; it gathers to meet you when you come home, takes in the colours of the apps you used, is calmer at night, and keeps out of your home screen's apps.
+- **It answers you:** draw life with a finger in colours that keep turning as you go, tap for a burst in a fresh colour (every tap steps the golden angle round the colour circle), hold and the colours come to look; it gathers to meet you when you come home, takes in the colours of the apps you used, and is calmer at night. The grid itself never bends.
+- **Retro resolution:** one cell for every dot of Koiros Home's LCD, lined up dot for dot; or Standard, or Fine.
+- **Apps become pixels** (optional): the home screen's apps turn into fixed living cells that never evolve except as the screen changes, so the world plays round them.
 - **Colours set the rules** (4.9, optional): each cell's colour sets its tempo (every 2, 3, 5, 7, 11 or 13 generations round the colour circle, blending between those primes) and its birth and survival counts, continuously, so what you draw rewrites the dynamics.
 - **Never empty:** when the world thins, sparks of life are sown, even with **Renew settled patterns** off. A tap brings a burst of life where you touch; **Theme follows the wallpaper** and the Koiros keyboard take the colours of the cells now lit.
 

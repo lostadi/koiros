@@ -44,6 +44,13 @@ final class Settings {
         String s = prefs.getString("life_style", "glow");
         return "cells".equals(s) || "dots".equals(s) ? s : "glow";
     }
+    /** New in 4.10: the Life grid, "standard" (default), "fine", or "retro" (Koiros Home's LCD dots). */
+    String lifeResolution() {
+        String s = prefs.getString("life_resolution", "standard");
+        return "fine".equals(s) || "retro".equals(s) ? s : "standard";
+    }
+    /** New in 4.10: in Life, the home screen's apps become fixed living cells. Off by default. */
+    boolean appsAsPixels() { return prefs.getBoolean("apps_as_pixels", false); }
     /** New in 4.9: in Life, each cell's colour sets its rule and tempo. Off by default. */
     boolean colourRules() { return prefs.getBoolean("colour_rules", false); }
     Pond createPond(long seed) {
@@ -79,5 +86,7 @@ final class Settings {
         renderer.setCharacter(character());
         renderer.setLifeStyle(lifeStyle());
         renderer.setColourRules(colourRules());
+        renderer.setLifeResolution(lifeResolution());
+        renderer.setAppsAsPixels(appsAsPixels());
     }
 }

@@ -30,6 +30,10 @@ interface Pond {
     default void setCharacter(double organic) { }
     /** The Life model's style, "glow", "cells" or "dots"; other models ignore it. */
     default void setLifeStyle(String style) { }
+    /** The Life model's grid: "standard", "fine" or "retro" (one cell per dot of Koiros Home's LCD); others ignore it. */
+    default void setLifeResolution(String resolution) { }
+    /** Whether the home screen's apps become fixed living cells in the Life model; others ignore it. */
+    default void setAppsAsPixels(boolean on) { }
     /** Whether colours set the Life model's rules and tempo; other models ignore it. */
     default void setColourRules(boolean on) { }
     /** The home screen's apps as solid shapes, or null. Forms that do not collide ignore it. */

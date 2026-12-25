@@ -20,6 +20,9 @@ public final class LifeWorldTest {
         gatherRingsTheWelcome();
         dayColoursArriveAtEdges();
         colourRulesAreContinuousAndPrime();
+        peopleMakeEveryColour();
+        finerWorldsScaleTheirReach();
+        appsHeldAsLivingPixels();
         System.out.println("LifeWorldTest passed: " + checks + " checks");
     }
 
@@ -228,6 +231,58 @@ public final class LifeWorldTest {
         for (int g = 0; g < 20; g++) if (w.nextByColour(i, true, 0)) { } else changes++;
         check(changes >= 9 && changes <= 11, "a red cell updates every other generation: " + changes);
         w.setColourRules(false);
+    }
+
+    private static void peopleMakeEveryColour() {
+        LifeWorld w = new LifeWorld(61);
+        boolean[] sextant = new boolean[6];
+        for (int k = 0; k < 12; k++) {
+            double hue = w.freshHue(.5, .5);
+            sextant[(int) (hue / 60) % 6] = true;
+        }
+        int covered = 0;
+        for (boolean b : sextant) if (b) covered++;
+        check(covered == 6, "a dozen taps reach every part of the colour circle");
+        // A stroke's colour turns as it travels.
+        w.setCells(new boolean[w.cells]);
+        w.beginStroke(.1, .3);
+        w.stroke(.9, .3);
+        int row = (int) (.3 * LifeWorld.ROWS);
+        double a = w.hue(row * C + (int) (.2 * C)), b = w.hue(row * C + (int) (.8 * C));
+        check(Math.abs(ThemeFollower.arc(a - b)) > 20, "the far end of a stroke has turned to another colour");
+    }
+
+    private static void finerWorldsScaleTheirReach() {
+        LifeWorld fine = new LifeWorld(71, C * 2, LifeWorld.ROWS * 2);
+        check(fine.cells == C * 2 * LifeWorld.ROWS * 2 && fine.scale == 2, "a fine world has four times the cells");
+        fine.setCells(new boolean[fine.cells]);
+        fine.tap(.5, .5);
+        boolean[] cells = new boolean[fine.cells];
+        fine.copyCells(cells);
+        int live = 0;
+        for (boolean c : cells) if (c) live++;
+        check(live > 40, "a tap in a fine world covers the same share of the screen: " + live);
+        fine.advance(.5);
+        LifeWorld retro = new LifeWorld(72, 160, 357);
+        retro.advance(.5);
+        check(retro.generation() > 0, "a retro-sized world runs");
+    }
+
+    private static void appsHeldAsLivingPixels() {
+        LifeWorld w = new LifeWorld(81);
+        w.configure(4, false);
+        boolean[] mask = new boolean[w.cells];
+        for (int y = 50; y < 60; y++) for (int x = 20; x < 30; x++) mask[y * C + x] = true;
+        w.setFixed(mask);
+        for (int k = 0; k < 8; k++) w.advance(.25);
+        boolean[] cells = new boolean[w.cells];
+        w.copyCells(cells);
+        boolean all = true;
+        for (int i = 0; i < w.cells; i++) if (mask[i] && !cells[i]) all = false;
+        check(all, "an app's cells stay alive");
+        check(w.isFixed(55 * C + 25) && !w.isFixed(0), "fixed cells are the app's");
+        w.setFixed(null);
+        check(!w.isFixed(55 * C + 25), "a changed screen frees them");
     }
 
     private static void check(boolean condition, String message) {
